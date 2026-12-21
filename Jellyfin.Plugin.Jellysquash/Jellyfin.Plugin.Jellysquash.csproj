@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Jellyfin.Plugin.Jellysquash</RootNamespace>
+    <AssemblyName>Jellyfin.Plugin.Jellysquash</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Supplied by the Jellyfin server at runtime: compile against them, never ship them. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Jellyfin.Controller" Version="12.4.0" ExcludeAssets="runtime" />
+    <PackageReference Include="Jellyfin.Model" Version="12.4.0" ExcludeAssets="runtime" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" ExcludeAssets="runtime;native" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="Configuration\configPage.html" />
+    <EmbeddedResource Include="Configuration\configPage.html" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Jellyfin.Plugin.Jellysquash.Tests" />
+  </ItemGroup>
+
+  <!-- D2: fail the build if a SkiaSharp binary would be shipped with the plugin. -->
+  <Target Name="CheckNoSkiaSharpInOutput" AfterTargets="Build;Publish">
+    <ItemGroup>
+      <_ForbiddenSkia Include="$(OutDir)**\*SkiaSharp*" />
+      <_ForbiddenSkia Include="$(PublishDir)**\*SkiaSharp*" Condition="'$(PublishDir)' != ''" />
+    </ItemGroup>
+    <Error Condition="'@(_ForbiddenSkia)' != ''" Text="SkiaSharp binaries must not be shipped with the plugin: @(_ForbiddenSkia)" />
+  </Target>
+
+</Project>

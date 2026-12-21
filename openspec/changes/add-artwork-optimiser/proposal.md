@@ -22,6 +22,12 @@ round trips. See `docs/handoff.md` for the full diagnosis and measurements.
   on the plugin's settings page.
 - Rewrites are safe: only replaced when smaller, written atomically, original
   modified time kept, idempotent.
+- Open source under the MIT licence, with a README (badges, install, settings,
+  build from source).
+- GitHub Actions: CI on every push and PR; pushing a `vX.Y.Z` tag publishes a
+  GitHub Release with the plugin zip and updates a Jellyfin plugin repository
+  manifest on GitHub Pages, so users install from Dashboard > Plugins >
+  Repositories.
 
 ## Capabilities
 
@@ -32,6 +38,8 @@ round trips. See `docs/handoff.md` for the full diagnosis and measurements.
 - `artwork-optimisation`: rewriting oversized images safely, as a manual bulk
   task.
 - `artwork-auto-optimise`: optimising new or changed artwork automatically.
+- `plugin-distribution`: licensing, documentation, CI, releases and the
+  Jellyfin plugin repository manifest.
 
 ### Modified Capabilities
 
@@ -46,3 +54,5 @@ None (new project).
 - Runtime: rewrites artwork files on the NAS and in `/config/metadata`.
   Jellyfin's stored image dimensions are not refreshed (see design.md).
 - Requires the puddle server to run Jellyfin 12.4.x.
+- GitHub: Actions workflows, Releases, a `gh-pages` branch served by GitHub
+  Pages (enabled once by the owner after the first release).

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFB347"/>
+      <stop offset="1" stop-color="#F26B1D"/>
+    </linearGradient>
+    <linearGradient id="tent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F26B1D"/>
+      <stop offset="1" stop-color="#F26B1D" stop-opacity="0.35"/>
+    </linearGradient>
+  </defs>
+  <!-- squash marks -->
+  <g stroke="#F26B1D" stroke-width="10" stroke-linecap="round" opacity="0.55">
+    <line x1="166" y1="186" x2="346" y2="186"/>
+    <line x1="211" y1="160" x2="301" y2="160"/>
+  </g>
+  <!-- splayed, short tentacles -->
+  <g fill="none" stroke="url(#tent)" stroke-width="16" stroke-linecap="round">
+    <path d="M110 318 q-18 10 -24 30 q-6 18 -28 24"/>
+    <path d="M186 322 q-14 14 0 28 q14 14 -4 30"/>
+    <path d="M256 324 q-14 14 0 28 q14 14 0 30"/>
+    <path d="M326 322 q14 14 0 28 q-14 14 4 30"/>
+    <path d="M402 318 q18 10 24 30 q6 18 28 24"/>
+  </g>
+  <!-- very squashed bell -->
+  <path d="M40 318 C40 248 150 218 256 218 C362 218 472 248 472 318
+           q-26 -12 -52 0 q-26 12 -52 0 q-26 -12 -52 0 q-26 12 -52 0
+           q-26 -12 -52 0 q-26 12 -52 0 q-26 -12 -52 0 q-26 12 -52 0 z"
+        fill="url(#bell)"/>
+  <!-- highlight -->
+  <path d="M100 262 C130 240 180 232 226 230" fill="none" stroke="#FFF3E0" stroke-width="12" stroke-linecap="round" opacity="0.7"/>
+  <!-- squished face -->
+  <ellipse cx="214" cy="278" rx="12" ry="6" fill="#5A2A0A"/>
+  <ellipse cx="298" cy="278" rx="12" ry="6" fill="#5A2A0A"/>
+  <path d="M240 294 q16 8 32 0" fill="none" stroke="#5A2A0A" stroke-width="7" stroke-linecap="round"/>
+</svg>
