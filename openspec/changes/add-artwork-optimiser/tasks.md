@@ -2,7 +2,7 @@
 
 ## 1. Project setup
 
-- [ ] 1.1 Create `Jellysquash.sln`, `Jellyfin.Plugin.Jellysquash` (net10.0) and `Jellyfin.Plugin.Jellysquash.Tests` (xUnit), `.gitignore`, `.editorconfig`, `build.yaml`; verify `dotnet build` succeeds
+- [ ] 1.1 Create `Jellysquash.sln`, `Jellyfin.Plugin.Jellysquash` (net10.0) and `Jellyfin.Plugin.Jellysquash.Tests` (xUnit), `.gitignore`, `.editorconfig`, `build.yaml` (D13), `LICENSE` (MIT, "Copyright (c) 2026 briggsyj"); verify `dotnet build` succeeds and `LICENSE` matches the MIT text
 - [ ] 1.2 Reference `Jellyfin.Controller` / `Jellyfin.Model` 12.4.0 and `SkiaSharp` 3.119.4 as compile-time only, add the post-build check that fails if any SkiaSharp binary is in the output (D2); verify `dotnet publish` output contains only `Jellyfin.Plugin.Jellysquash.dll` (plus `.pdb`/`.deps.json`)
 - [ ] 1.3 Add `Plugin.cs` (GUID, name "Jellysquash", `IHasWebPages`) and `PluginServiceRegistrator.cs`; verify the build succeeds
 
@@ -32,13 +32,21 @@
 ## 6. Settings page and docs
 
 - [ ] 6.1 Build `configPage.html` (all limits, qualities, threshold, auto switch, parallelism, input validation, scan report view); verify it is an embedded resource in the built DLL and the HTML has every config field
-- [ ] 6.2 Write `README.md`: what it does, build commands (`dotnet publish -c Release`), install into the `jellyfin-config` volume's `plugins/Jellysquash_<version>/`, restart, first-run steps, rollback; verify the documented build command runs as written
+- [ ] 6.2 Write `README.md`: badges (CI, latest release, licence, Jellyfin 12.4), what it does, install via the repository URL (and manual unzip alternative), settings, first-run steps, rollback, build from source, contributing, maintainer release steps (tag + one-time Pages setup); verify the documented build command runs as written and badge URLs point at `briggsyj/jellysquash`
 
-## 7. Integration checks
+## 7. Distribution
 
-- [ ] 7.1 Run the full test suite and a Release build; verify all tests pass and the output contains no SkiaSharp binaries
-- [ ] 7.2 On puddle (user): install, run "Scan artwork" on a test library copy, then "Optimise artwork", then the Ray Gunn benchmark from `docs/handoff.md`; verify new-size loads are well under 1 s
+- [ ] 7.1 Write `scripts/package.py` (zip + meta.json + MD5) (D14); verify script tests check the zip contents, meta.json fields and MD5
+- [ ] 7.2 Write `scripts/update_manifest.py` (D16); verify script tests cover first release, second release ordering, same-version re-run and invalid input rejection
+- [ ] 7.3 Add `.github/workflows/ci.yml` (D15); verify it passes on the pushed branch
+- [ ] 7.4 Add `.github/workflows/release.yml` (D15: tag validation, release, gh-pages update); verify with `actionlint` and a dry run of its packaging and manifest steps locally on a fake tag
+
+## 8. Integration checks
+
+- [ ] 8.1 Run the full test suite and a Release build; verify all tests pass and the output contains no SkiaSharp binaries
+- [ ] 8.2 Maintainer (user): set `main` as the default branch, push tag `v0.1.0`, enable Pages from `gh-pages`; verify the release exists and the manifest URL returns JSON
+- [ ] 8.3 On puddle (user): add the repository URL, install from the catalogue, run "Scan artwork" on a test library copy, then "Optimise artwork", then the Ray Gunn benchmark from `docs/handoff.md`; verify new-size loads are well under 1 s
 
 ## Workflow follow-up
 
-- Archive the change once 7.2 is confirmed on puddle.
+- Archive the change once 8.3 is confirmed on puddle.
