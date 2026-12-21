@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build -c Release
+
+      - name: Test (.NET)
+        run: dotnet test -c Release --no-build
+
+      - name: Test (release scripts)
+        run: python3 -m unittest discover -s scripts/tests
+
+      - name: Publish
+        run: dotnet publish Jellyfin.Plugin.Jellysquash -c Release -o artifacts/publish
+
+      - name: Package
+        # package.py refuses to ship SkiaSharp; the build itself fails if SkiaSharp is in the output.
+        run: python3 scripts/package.py --version 0.0.0.1 --bin artifacts/publish --out artifacts/dist --changelog "CI build ${GITHUB_SHA::7}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jellysquash-plugin
+          path: artifacts/dist/*.zip
+          if-no-files-found: error

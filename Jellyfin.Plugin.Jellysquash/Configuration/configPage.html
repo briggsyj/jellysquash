@@ -1,2 +1,250 @@
 <!DOCTYPE html>
-<html><head><title>Jellysquash</title></head><body></body></html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Jellysquash</title>
+</head>
+<body>
+    <div id="JellysquashConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <h2 class="sectionTitle">Jellysquash</h2>
+                <p>Shrinks oversized artwork so pages with many images load fast. Images are fitted inside each box
+                    (aspect ratio kept, never enlarged) and only replaced when the new file is smaller. File names,
+                    formats and modified times are kept.</p>
+
+                <form id="JellysquashConfigForm">
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">Size limits</h3>
+                        <p class="fieldDescription">Quality is 1-100 and applies to JPEG and WebP. PNG files are always lossless.
+                            Width and height are 1-16384 pixels. Logo and banner have no height limit.</p>
+                        <table class="detailTable" style="width:100%;max-width:44em">
+                            <thead>
+                                <tr><th style="text-align:left">Artwork</th><th>Max width</th><th>Max height</th><th>Quality</th></tr>
+                            </thead>
+                            <tbody id="jsqLimits"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="BackdropMinSavingPercent">Backdrop: minimum saving to re-compress (%)</label>
+                        <input is="emby-input" type="number" id="BackdropMinSavingPercent" min="1" max="99" required>
+                        <div class="fieldDescription">Backdrops already within the limits are only rewritten if this saves more than this percentage.</div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="AutoOptimise">
+                            <span>Optimise new artwork automatically</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Optimise artwork in the background as soon as Jellyfin downloads or saves it.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxParallelism">Images processed at once (manual tasks)</label>
+                        <input is="emby-input" type="number" id="MaxParallelism" min="1" max="2" required>
+                        <div class="fieldDescription">1 or 2. Keep low so playback is not affected.</div>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
+                    </div>
+                </form>
+
+                <div class="verticalSection" style="margin-top:2em">
+                    <h3 class="sectionTitle">Last scan</h3>
+                    <p class="fieldDescription">Run <b>Scan artwork</b> under Dashboard &gt; Scheduled Tasks to update this report,
+                        then <b>Optimise artwork</b> to apply the limits.</p>
+                    <div id="jsqReport"><p>No scan has run yet.</p></div>
+                </div>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            (function () {
+                var pluginId = 'ff586bfe-f7f9-4a48-abf1-047d16fa0f11';
+
+                // [label, prefix, hasHeight]
+                var rows = [
+                    ['Posters (portrait)', 'Poster', true],
+                    ['Episode stills, thumbs (wide)', 'Wide', true],
+                    ['Person photos', 'Person', true],
+                    ['Square (album, disc art)', 'Square', true],
+                    ['Logos, clear art', 'Logo', false],
+                    ['Backdrops', 'Backdrop', true],
+                    ['Banners', 'Banner', false]
+                ];
+
+                var page = document.querySelector('#JellysquashConfigPage');
+                var form = page.querySelector('#JellysquashConfigForm');
+
+                function numberInput(id, min, max, label) {
+                    var input = document.createElement('input');
+                    input.type = 'number';
+                    input.id = id;
+                    input.min = String(min);
+                    input.max = String(max);
+                    input.required = true;
+                    input.className = 'emby-input';
+                    input.setAttribute('aria-label', label);
+                    input.style.width = '7em';
+                    return input;
+                }
+
+                function buildLimits() {
+                    var body = page.querySelector('#jsqLimits');
+                    if (body.children.length) {
+                        return;
+                    }
+
+                    rows.forEach(function (row) {
+                        var tr = document.createElement('tr');
+                        var name = document.createElement('td');
+                        name.textContent = row[0];
+                        tr.appendChild(name);
+
+                        var w = document.createElement('td');
+                        w.appendChild(numberInput(row[1] + 'MaxWidth', 1, 16384, row[0] + ' max width'));
+                        tr.appendChild(w);
+
+                        var h = document.createElement('td');
+                        if (row[2]) {
+                            h.appendChild(numberInput(row[1] + 'MaxHeight', 1, 16384, row[0] + ' max height'));
+                        } else {
+                            h.textContent = 'no limit';
+                        }
+                        tr.appendChild(h);
+
+                        var q = document.createElement('td');
+                        q.appendChild(numberInput(row[1] + 'Quality', 1, 100, row[0] + ' quality'));
+                        tr.appendChild(q);
+                        body.appendChild(tr);
+                    });
+                }
+
+                function numberFields() {
+                    return Array.prototype.slice.call(form.querySelectorAll('input[type=number]'));
+                }
+
+                function mb(bytes) {
+                    return (bytes / 1048576).toFixed(1) + ' MB';
+                }
+
+                function cell(tr, text) {
+                    var td = document.createElement('td');
+                    td.textContent = text; // paths come from disk: never insert as HTML
+                    tr.appendChild(td);
+                }
+
+                function renderReport(report) {
+                    var host = page.querySelector('#jsqReport');
+                    host.textContent = '';
+                    if (!report) {
+                        var none = document.createElement('p');
+                        none.textContent = 'No scan has run yet.';
+                        host.appendChild(none);
+                        return;
+                    }
+
+                    var summary = document.createElement('p');
+                    summary.textContent = (report.Cancelled ? 'Partial scan (cancelled) ' : 'Scan ') +
+                        'at ' + new Date(report.GeneratedUtc).toLocaleString() + ': checked ' + report.Checked +
+                        ', ' + report.Oversized + ' over the limits (' + mb(report.Bytes) + ' now, about ' +
+                        mb(report.EstimatedBytes) + ' after), ' + report.Failed + ' unreadable.';
+                    host.appendChild(summary);
+
+                    var categories = Object.keys(report.Categories || {});
+                    if (categories.length) {
+                        var ct = document.createElement('table');
+                        ct.className = 'detailTable';
+                        var head = document.createElement('tr');
+                        ['Artwork', 'Images', 'Now', 'After (est.)'].forEach(function (t) { var th = document.createElement('th'); th.textContent = t; head.appendChild(th); });
+                        ct.appendChild(head);
+                        categories.forEach(function (c) {
+                            var t = report.Categories[c];
+                            var tr = document.createElement('tr');
+                            cell(tr, c);
+                            cell(tr, String(t.Count));
+                            cell(tr, mb(t.Bytes));
+                            cell(tr, mb(t.EstimatedBytes));
+                            ct.appendChild(tr);
+                        });
+                        host.appendChild(ct);
+                    }
+
+                    if (report.Entries && report.Entries.length) {
+                        var details = document.createElement('details');
+                        var s = document.createElement('summary');
+                        s.textContent = 'Largest oversized images (' + report.Entries.length +
+                            (report.Entries.length < report.Oversized ? ' of ' + report.Oversized : '') + ')';
+                        details.appendChild(s);
+                        var t = document.createElement('table');
+                        t.className = 'detailTable';
+                        var hr = document.createElement('tr');
+                        ['File', 'Artwork', 'Size now', 'Target', 'Now', 'After (est.)'].forEach(function (x) { var th = document.createElement('th'); th.textContent = x; hr.appendChild(th); });
+                        t.appendChild(hr);
+                        report.Entries.forEach(function (e) {
+                            var tr = document.createElement('tr');
+                            cell(tr, e.Path);
+                            cell(tr, e.Category);
+                            cell(tr, e.Width + 'x' + e.Height);
+                            cell(tr, e.TargetWidth + 'x' + e.TargetHeight);
+                            cell(tr, mb(e.Bytes));
+                            cell(tr, mb(e.EstimatedBytes));
+                            t.appendChild(tr);
+                        });
+                        details.appendChild(t);
+                        host.appendChild(details);
+                    }
+                }
+
+                function loadReport() {
+                    ApiClient.fetch({ url: ApiClient.getUrl('Jellysquash/ScanReport'), type: 'GET', dataType: 'text' })
+                        .then(function (text) { renderReport(text ? JSON.parse(text) : null); })
+                        .catch(function () { renderReport(null); });
+                }
+
+                page.addEventListener('pageshow', function () {
+                    buildLimits();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        numberFields().forEach(function (input) {
+                            if (config[input.id] !== undefined) {
+                                input.value = config[input.id];
+                            }
+                        });
+                        page.querySelector('#AutoOptimise').checked = !!config.AutoOptimise;
+                        Dashboard.hideLoadingMsg();
+                    });
+                    loadReport();
+                });
+
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    var invalid = numberFields().filter(function (input) {
+                        var v = Number(input.value);
+                        return input.value === '' || !Number.isInteger(v) || v < Number(input.min) || v > Number(input.max);
+                    });
+                    if (invalid.length) {
+                        invalid[0].focus();
+                        Dashboard.alert('Please enter a whole number between ' + invalid[0].min + ' and ' + invalid[0].max + '.');
+                        return false;
+                    }
+
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        numberFields().forEach(function (input) {
+                            config[input.id] = parseInt(input.value, 10);
+                        });
+                        config.AutoOptimise = page.querySelector('#AutoOptimise').checked;
+                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                        });
+                    });
+                    return false;
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

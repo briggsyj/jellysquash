@@ -31,15 +31,15 @@
 
 ## 6. Settings page and docs
 
-- [ ] 6.1 Build `configPage.html` (all limits, qualities, threshold, auto switch, parallelism, input validation, scan report view); verify it is an embedded resource in the built DLL and the HTML has every config field
+- [x] 6.1 Build `configPage.html` (all limits, qualities, threshold, auto switch, parallelism, input validation, scan report view); verify it is an embedded resource in the built DLL and the HTML has every config field
 - [ ] 6.2 Write `README.md`: badges (CI, latest release, licence, Jellyfin 12.4), what it does, install via the repository URL (and manual unzip alternative), settings, first-run steps, rollback, build from source, contributing, maintainer release steps (tag + one-time Pages setup); verify the documented build command runs as written and badge URLs point at `briggsyj/jellysquash`
 
 ## 7. Distribution
 
-- [ ] 7.1 Write `scripts/package.py` (zip + meta.json + MD5) (D14); verify script tests check the zip contents, meta.json fields and MD5
-- [ ] 7.2 Write `scripts/update_manifest.py` (D16); verify script tests cover first release, second release ordering, same-version re-run and invalid input rejection
-- [ ] 7.3 Add `.github/workflows/ci.yml` (D15); verify it passes on the pushed branch
-- [ ] 7.4 Add `.github/workflows/release.yml` (D15: tag validation, release, gh-pages update); verify with `actionlint` and a dry run of its packaging and manifest steps locally on a fake tag
+- [x] 7.1 Write `scripts/package.py` (zip + meta.json + MD5) (D14); verify script tests check the zip contents, meta.json fields and MD5
+- [x] 7.2 Write `scripts/update_manifest.py` (D16); verify script tests cover first release, second release ordering, same-version re-run and invalid input rejection
+- [x] 7.3 Add `.github/workflows/ci.yml` (D15); verify it passes on the pushed branch
+- [x] 7.4 Add `.github/workflows/release.yml` (D15: tag validation, release, gh-pages update); verify with `actionlint` and a dry run of its packaging and manifest steps locally on a fake tag
 
 ## 8. Integration checks
 

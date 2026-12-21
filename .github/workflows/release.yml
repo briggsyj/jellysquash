@@ -1,0 +1,120 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, release and update manifest
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Version from tag
+        id: version
+        # Fails for anything but vX.Y.Z, before anything is built or published.
+        run: |
+          version=$(python3 -c 'import sys; sys.path.insert(0, "scripts"); from plugin_meta import version_from_tag; print(version_from_tag(sys.argv[1]))' "$TAG")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build and test
+        run: |
+          dotnet build -c Release -p:Version="${{ steps.version.outputs.version }}"
+          dotnet test -c Release --no-build
+          python3 -m unittest discover -s scripts/tests
+
+      - name: Publish
+        run: dotnet publish Jellyfin.Plugin.Jellysquash -c Release -p:Version="${{ steps.version.outputs.version }}" -o artifacts/publish
+
+      - name: Changelog
+        run: |
+          previous=$(git describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true)
+          if [ -n "$previous" ]; then
+            git log --no-merges --pretty='- %s' "$previous..$TAG" > artifacts/changelog.md
+          else
+            echo "- First release" > artifacts/changelog.md
+          fi
+          cat artifacts/changelog.md
+
+      - name: Package
+        id: package
+        run: |
+          python3 scripts/package.py \
+            --version "${{ steps.version.outputs.version }}" \
+            --bin artifacts/publish \
+            --out artifacts/dist \
+            --changelog "$(cat artifacts/changelog.md)" | tee artifacts/package.txt
+          grep -E '^(zip|md5)=' artifacts/package.txt >> "$GITHUB_OUTPUT"
+
+      - name: GitHub release
+        run: |
+          zip="${{ steps.package.outputs.zip }}"
+          {
+            cat artifacts/changelog.md
+            echo
+            echo "**Install:** add \`https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/manifest.json\` under Dashboard > Plugins > Repositories."
+            echo
+            echo "MD5 \`${{ steps.package.outputs.md5 }}\`"
+          } > artifacts/notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$zip" --clobber
+            gh release edit "$TAG" --notes-file artifacts/notes.md
+          else
+            gh release create "$TAG" "$zip" --title "Jellysquash $TAG" --notes-file artifacts/notes.md --verify-tag
+          fi
+
+      - name: Update manifest on gh-pages
+        run: |
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
+            git fetch origin gh-pages
+            git worktree add -B gh-pages pages origin/gh-pages
+          else
+            git worktree add --orphan -b gh-pages pages
+          fi
+
+          zip_name=$(basename "${{ steps.package.outputs.zip }}")
+          python3 scripts/update_manifest.py \
+            --manifest pages/manifest.json \
+            --version "${{ steps.version.outputs.version }}" \
+            --source-url "https://github.com/${{ github.repository }}/releases/download/$TAG/$zip_name" \
+            --checksum "${{ steps.package.outputs.md5 }}" \
+            --changelog "$(cat artifacts/changelog.md)"
+
+          touch pages/.nojekyll
+          if [ ! -f pages/index.html ]; then
+            cat > pages/index.html <<'HTML'
+          <!DOCTYPE html>
+          <meta charset="utf-8">
+          <title>Jellysquash plugin repository</title>
+          <p>This is the Jellyfin plugin repository for Jellysquash. Add
+          <code>manifest.json</code> from this site under Dashboard &gt; Plugins &gt; Repositories.
+          See the <a href="https://github.com/briggsyj/jellysquash">project page</a>.</p>
+          HTML
+          fi
+
+          cd pages
+          git add manifest.json index.html .nojekyll
+          if git diff --cached --quiet; then
+            echo "Manifest already up to date"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Release $TAG"
+          git push origin gh-pages
