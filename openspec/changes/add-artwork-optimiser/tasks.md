@@ -2,20 +2,20 @@
 
 ## 1. Project setup
 
-- [ ] 1.1 Create `Jellysquash.sln`, `Jellyfin.Plugin.Jellysquash` (net10.0) and `Jellyfin.Plugin.Jellysquash.Tests` (xUnit), `.gitignore`, `.editorconfig`, `build.yaml` (D13), `LICENSE` (MIT, "Copyright (c) 2026 briggsyj"); verify `dotnet build` succeeds and `LICENSE` matches the MIT text
-- [ ] 1.2 Reference `Jellyfin.Controller` / `Jellyfin.Model` 12.4.0 and `SkiaSharp` 3.119.4 as compile-time only, add the post-build check that fails if any SkiaSharp binary is in the output (D2); verify `dotnet publish` output contains only `Jellyfin.Plugin.Jellysquash.dll` (plus `.pdb`/`.deps.json`)
-- [ ] 1.3 Add `Plugin.cs` (GUID, name "Jellysquash", `IHasWebPages`) and `PluginServiceRegistrator.cs`; verify the build succeeds
+- [x] 1.1 Create `Jellysquash.sln`, `Jellyfin.Plugin.Jellysquash` (net10.0) and `Jellyfin.Plugin.Jellysquash.Tests` (xUnit), `.gitignore`, `.editorconfig`, `build.yaml` (D13), `LICENSE` (MIT, "Copyright (c) 2026 briggsyj"); verify `dotnet build` succeeds and `LICENSE` matches the MIT text
+- [x] 1.2 Reference `Jellyfin.Controller` / `Jellyfin.Model` 12.4.0 and `SkiaSharp` 3.119.4 as compile-time only, add the post-build check that fails if any SkiaSharp binary is in the output (D2); verify `dotnet publish` output contains only `Jellyfin.Plugin.Jellysquash.dll` (plus `.pdb`/`.deps.json`)
+- [x] 1.3 Add `Plugin.cs` (GUID, name "Jellysquash", `IHasWebPages`) and `PluginServiceRegistrator.cs`; verify the build succeeds
 
 ## 2. Sizing rules
 
-- [ ] 2.1 Implement `PluginConfiguration` with the default limits, qualities, backdrop threshold, `AutoOptimise` and `MaxParallelism`, plus range validation (D12); verify unit tests for defaults and out-of-range fallback pass
-- [ ] 2.2 Implement `CategoryClassifier` (D5); verify unit tests cover every `artwork-sizing-rules` classification scenario, including the 1.2 and 0.8 boundaries
-- [ ] 2.3 Implement `SizePlanner` (D6); verify unit tests for oversized poster, width-only logo, small image (never upscale), in-limit poster skip and in-limit backdrop recompress pass
+- [x] 2.1 Implement `PluginConfiguration` with the default limits, qualities, backdrop threshold, `AutoOptimise` and `MaxParallelism`, plus range validation (D12); verify unit tests for defaults and out-of-range fallback pass
+- [x] 2.2 Implement `CategoryClassifier` (D5); verify unit tests cover every `artwork-sizing-rules` classification scenario, including the 1.2 and 0.8 boundaries
+- [x] 2.3 Implement `SizePlanner` (D6); verify unit tests for oversized poster, width-only logo, small image (never upscale), in-limit poster skip and in-limit backdrop recompress pass
 
 ## 3. Optimisation pipeline
 
-- [ ] 3.1 Implement `ArtworkOptimiser` decode/resize/encode (D7: format sniffing, baseline 4:2:0 JPEG, lossless PNG with alpha, WebP, EXIF orientation, unsupported format skip); verify unit tests on generated images assert output format, dimensions, SOF0 marker, no APP1 segment and kept alpha
-- [ ] 3.2 Implement safe replace (D8: only if smaller, backdrop threshold, temp file, flush, mtime copy, rename, cleanup on failure or cancellation, stale temp removal, `#recycle` skip); verify unit tests for larger-output skip, below-threshold skip, preserved mtime, cancelled write leaving no temp file, and second run replacing nothing
+- [x] 3.1 Implement `ArtworkOptimiser` decode/resize/encode (D7: format sniffing, baseline 4:2:0 JPEG, lossless PNG with alpha, WebP, EXIF orientation, unsupported format skip); verify unit tests on generated images assert output format, dimensions, SOF0 marker, no APP1 segment and kept alpha
+- [x] 3.2 Implement safe replace (D8: only if smaller, backdrop threshold, temp file, flush, mtime copy, rename, cleanup on failure or cancellation, stale temp removal, `#recycle` skip); verify unit tests for larger-output skip, below-threshold skip, preserved mtime, cancelled write leaving no temp file, and second run replacing nothing
 - [ ] 3.3 Add per-file debug logging and a `RunSummary` (checked / resized / skipped / failed / MB before -> after) with one info line per run; verify a unit test checks the summary text
 
 ## 4. Manual tasks

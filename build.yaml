@@ -1,0 +1,16 @@
+# Plugin metadata, read by scripts/package.py and scripts/update_manifest.py.
+# The version is not kept here: it comes from the git tag (vX.Y.Z -> X.Y.Z.0).
+name: Jellysquash
+guid: ff586bfe-f7f9-4a48-abf1-047d16fa0f11
+targetAbi: 12.4.0.0
+framework: net10.0
+owner: briggsyj
+category: General
+description: Shrinks oversized artwork so image-heavy pages load fast.
+overview: >-
+  Resizes and re-compresses oversized posters, backdrops, logos and other
+  artwork, with per-type limits. Scan first, optimise on demand, and optimise
+  new artwork automatically as Jellyfin downloads it.
+imageUrl: https://raw.githubusercontent.com/briggsyj/jellysquash/main/images/logo.png
+artifacts:
+  - Jellyfin.Plugin.Jellysquash.dll
