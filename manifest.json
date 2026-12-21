@@ -1,0 +1,21 @@
+[
+  {
+    "guid": "ff586bfe-f7f9-4a48-abf1-047d16fa0f11",
+    "name": "Jellysquash",
+    "description": "Shrinks oversized artwork so image-heavy pages load fast.",
+    "overview": "Resizes and re-compresses oversized posters, backdrops, logos and other artwork, with per-type limits. Scan first, optimise on demand, and optimise new artwork automatically as Jellyfin downloads it.",
+    "owner": "briggsyj",
+    "category": "General",
+    "imageUrl": "https://raw.githubusercontent.com/briggsyj/jellysquash/main/images/logo.png",
+    "versions": [
+      {
+        "version": "0.1.0.0",
+        "changelog": "- First release",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/briggsyj/jellysquash/releases/download/v0.1.0/jellysquash_0.1.0.0.zip",
+        "checksum": "0e252ca5e543ff11a4dd5bda65944694",
+        "timestamp": "2026-12-21T09:24:56Z"
+      }
+    ]
+  }
+]
