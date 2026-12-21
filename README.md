@@ -1,3 +1,5 @@
+<p align="center"><img src="images/logo.png" alt="Jellysquash logo: a squashed orange jellyfish" width="200"></p>
+
 # Jellysquash
 
 [![CI](https://github.com/briggsyj/jellysquash/actions/workflows/ci.yml/badge.svg)](https://github.com/briggsyj/jellysquash/actions/workflows/ci.yml)
