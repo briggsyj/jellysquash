@@ -11,7 +11,7 @@ internal static class TestImages
     {
         using var bitmap = Noise(width, height, opaque: true, seed);
         using var data = bitmap.PeekPixels().Encode(new SKJpegEncoderOptions(quality, SKJpegEncoderDownsample.Downsample420, SKJpegEncoderAlphaOption.Ignore));
-        var bytes = data.ToArray();
+        var bytes = data!.ToArray();
         return exifOrientation is { } o ? InsertExifOrientation(bytes, o) : bytes;
     }
 
@@ -19,7 +19,7 @@ internal static class TestImages
     {
         using var bitmap = Noise(width, height, opaque: !alpha, seed);
         using var data = bitmap.PeekPixels().Encode(new SKPngEncoderOptions(SKPngEncoderFilterFlags.AllFilters, 6));
-        return data.ToArray();
+        return data!.ToArray();
     }
 
     // Smallest valid 1x1 GIF.

@@ -32,7 +32,7 @@
 ## 6. Settings page and docs
 
 - [x] 6.1 Build `configPage.html` (all limits, qualities, threshold, auto switch, parallelism, input validation, scan report view); verify it is an embedded resource in the built DLL and the HTML has every config field
-- [ ] 6.2 Write `README.md`: badges (CI, latest release, licence, Jellyfin 12.4), what it does, install via the repository URL (and manual unzip alternative), settings, first-run steps, rollback, build from source, contributing, maintainer release steps (tag + one-time Pages setup); verify the documented build command runs as written and badge URLs point at `briggsyj/jellysquash`
+- [x] 6.2 Write `README.md`: badges (CI, latest release, licence, Jellyfin 12.4), what it does, install via the repository URL (and manual unzip alternative), settings, first-run steps, rollback, build from source, contributing, maintainer release steps (tag + one-time Pages setup); verify the documented build command runs as written and badge URLs point at `briggsyj/jellysquash`
 
 ## 7. Distribution
 
@@ -43,7 +43,7 @@
 
 ## 8. Integration checks
 
-- [ ] 8.1 Run the full test suite and a Release build; verify all tests pass and the output contains no SkiaSharp binaries
+- [x] 8.1 Run the full test suite and a Release build; verify all tests pass and the output contains no SkiaSharp binaries
 - [ ] 8.2 Maintainer (user): set `main` as the default branch, push tag `v0.1.0`, enable Pages from `gh-pages`; verify the release exists and the manifest URL returns JSON
 - [ ] 8.3 On puddle (user): add the repository URL, install from the catalogue, run "Scan artwork" on a test library copy, then "Optimise artwork", then the Ray Gunn benchmark from `docs/handoff.md`; verify new-size loads are well under 1 s
 
