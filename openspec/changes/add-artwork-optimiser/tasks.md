@@ -16,18 +16,18 @@
 
 - [x] 3.1 Implement `ArtworkOptimiser` decode/resize/encode (D7: format sniffing, baseline 4:2:0 JPEG, lossless PNG with alpha, WebP, EXIF orientation, unsupported format skip); verify unit tests on generated images assert output format, dimensions, SOF0 marker, no APP1 segment and kept alpha
 - [x] 3.2 Implement safe replace (D8: only if smaller, backdrop threshold, temp file, flush, mtime copy, rename, cleanup on failure or cancellation, stale temp removal, `#recycle` skip); verify unit tests for larger-output skip, below-threshold skip, preserved mtime, cancelled write leaving no temp file, and second run replacing nothing
-- [ ] 3.3 Add per-file debug logging and a `RunSummary` (checked / resized / skipped / failed / MB before -> after) with one info line per run; verify a unit test checks the summary text
+- [x] 3.3 Add per-file debug logging and a `RunSummary` (checked / resized / skipped / failed / MB before -> after) with one info line per run; verify a unit test checks the summary text
 
 ## 4. Manual tasks
 
-- [ ] 4.1 Implement `ArtworkEnumerator` over `ILibraryManager` (items and people, batches of 500, local images only, de-duplicated by path) (D10); verify unit tests with a mocked `ILibraryManager` cover remote URLs, `#recycle`, duplicates and the person flag
-- [ ] 4.2 Implement `ScanArtworkTask` with the report (estimate by pixel ratio, real dimensions from the file, per-category totals, capped list, cancelled flag, saved JSON) (D4, D10); verify unit tests on a temp folder confirm totals, estimates, untouched files and a partial report on cancel
-- [ ] 4.3 Implement `OptimiseArtworkTask` (parallelism from settings, progress, cancellation, no default triggers); verify a unit test over a temp folder of mixed images gives the expected resized, skipped and failed counts
-- [ ] 4.4 Add the admin-only `GET /Jellysquash/ScanReport` controller; verify it compiles and a unit test returns the saved report
+- [x] 4.1 Implement `ArtworkEnumerator` over `ILibraryManager` (items and people, batches of 500, local images only, de-duplicated by path) (D10); verify unit tests with a mocked `ILibraryManager` cover remote URLs, `#recycle`, duplicates and the person flag
+- [x] 4.2 Implement `ScanArtworkTask` with the report (estimate by pixel ratio, real dimensions from the file, per-category totals, capped list, cancelled flag, saved JSON) (D4, D10); verify unit tests on a temp folder confirm totals, estimates, untouched files and a partial report on cancel
+- [x] 4.3 Implement `OptimiseArtworkTask` (parallelism from settings, progress, cancellation, no default triggers); verify a unit test over a temp folder of mixed images gives the expected resized, skipped and failed counts
+- [x] 4.4 Add the admin-only `GET /Jellysquash/ScanReport` controller; verify it compiles and a unit test returns the saved report
 
 ## 5. Automatic hook
 
-- [ ] 5.1 Implement `OptimiseQueue` (de-duplicating channel, single worker) and `AutoOptimiseService` (`ItemUpdated` subscription, `ImageUpdate` flag and switch check, graceful stop) (D11); verify unit tests: an image event enqueues once, a non-image event and the switch off enqueue nothing, the handler returns immediately, and stop completes without a temp file left
+- [x] 5.1 Implement `OptimiseQueue` (de-duplicating channel, single worker) and `AutoOptimiseService` (`ItemUpdated` subscription, `ImageUpdate` flag and switch check, graceful stop) (D11); verify unit tests: an image event enqueues once, a non-image event and the switch off enqueue nothing, the handler returns immediately, and stop completes without a temp file left
 
 ## 6. Settings page and docs
 
