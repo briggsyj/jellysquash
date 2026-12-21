@@ -59,8 +59,9 @@ Requires Jellyfin **12.4** or later.
 
 Download `jellysquash_<version>.zip` from the
 [latest release](https://github.com/briggsyj/jellysquash/releases/latest), unzip it into
-`<jellyfin config>/plugins/Jellysquash_<version>/` (in Docker, inside the config volume),
-and restart Jellyfin.
+`plugins/Jellysquash_<version>/` inside Jellyfin's **data** folder, and restart Jellyfin.
+That is `/config/plugins/` in the official Docker image and `/var/lib/jellyfin/plugins/`
+for Linux packages.
 </details>
 
 ## First run
@@ -69,7 +70,12 @@ and restart Jellyfin.
 2. **Dashboard → Scheduled Tasks → Jellysquash → Scan artwork → Run.** The report appears
    on the plugin's settings page (**Dashboard → Plugins → Jellysquash**) and in the server log.
 3. Adjust limits if needed, then run **Optimise artwork**.
-4. New artwork is then optimised automatically (switch this off on the settings page).
+4. New artwork is optimised automatically (switch this off on the settings page).
+
+> **Note:** automatic optimisation is on from the moment the plugin is installed. Any
+> artwork Jellyfin adds or replaces after that, including during the next library scan, is
+> optimised straight away. Turn it off on the settings page first if you want to review a
+> scan before anything changes.
 
 Per-image results are logged at debug level; each run logs one summary line at info level:
 `checked / resized / skipped / failed, MB before -> after`.
