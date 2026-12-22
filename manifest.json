@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/briggsyj/jellysquash/main/images/card.jpg",
     "versions": [
       {
+        "version": "0.3.1.0",
+        "changelog": "- Overview: \"Library is smaller by\" shows what the optimised artwork in your library saves now, each image counted once. Scan figures are labelled as the scan's estimate.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/briggsyj/jellysquash/releases/download/v0.3.1/jellysquash_0.3.1.0.zip",
+        "checksum": "f7c71b549f160000e1d627a482d08afc",
+        "timestamp": "2026-12-22T14:35:56Z"
+      },
+      {
         "version": "0.3.0.0",
         "changelog": "## What's Changed\r\n* Release when a GitHub Release is published by @briggsyj in https://github.com/briggsyj/jellysquash/pull/5\r\n* Add a wide image for the Jellyfin plugin card by @briggsyj in https://github.com/briggsyj/jellysquash/pull/6\r\n* Fix stale settings page after updates and the Last scan date by @briggsyj in https://github.com/briggsyj/jellysquash/pull/7\r\n* Presets, tabbed page, page-only runs and download again by @briggsyj in https://github.com/briggsyj/jellysquash/pull/8\r\n\r\n\r\n**Full Changelog**: https://github.com/briggsyj/jellysquash/compare/v0.2.0...v0.3.0",
         "targetAbi": "12.4.0.0",
