@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/briggsyj/jellysquash/main/images/card.jpg",
     "versions": [
       {
+        "version": "0.4.0.0",
+        "changelog": "- New Low-end preset for old, slow devices: much smaller artwork at quality 60 (posters 240x360, backdrops 720 wide).\n- Download again now fetches the exact original when it can. From this version, Jellysquash notes where each new image was downloaded from and saves it in jellysquash-sources.json in its data folder. Artwork from before 0.4 still comes from the metadata providers.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/briggsyj/jellysquash/releases/download/v0.4.0/jellysquash_0.4.0.0.zip",
+        "checksum": "a29bb69b54042571264a07976fca48c2",
+        "timestamp": "2026-12-22T15:08:27Z"
+      },
+      {
         "version": "0.3.2.0",
         "changelog": "- Optimised artwork now gets a new date, and Jellyfin records its real size. Browsers, apps and caching proxies fetch the smaller file once instead of keeping the old copy.\n- Once after updating, artwork optimised by earlier versions is given its real size and a new date.",
         "targetAbi": "12.4.0.0",
