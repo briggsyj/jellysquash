@@ -5,6 +5,8 @@ using System.Net.Mime;
 using Jellyfin.Plugin.Jellysquash.Configuration;
 using Jellyfin.Plugin.Jellysquash.Reporting;
 using Jellyfin.Plugin.Jellysquash.Rules;
+using Jellyfin.Plugin.Jellysquash.Tasks;
+using MediaBrowser.Model.Tasks;
 using MediaBrowser.Common.Api;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -26,7 +28,21 @@ public sealed record RowInfo(ArtworkKind Kind, string Label, string Description,
 /// <param name="ProcessorCount">CPU cores Jellyfin can use.</param>
 /// <param name="AutomaticImagesAtOnce">Images at once when the setting is empty.</param>
 /// <param name="Rows">Rows, in page order.</param>
-public sealed record PluginInfo(int ProcessorCount, int AutomaticImagesAtOnce, IReadOnlyList<RowInfo> Rows);
+/// <param name="Presets">Presets, smallest first.</param>
+/// <param name="DefaultPreset">Name of the default preset.</param>
+public sealed record PluginInfo(int ProcessorCount, int AutomaticImagesAtOnce, IReadOnlyList<RowInfo> Rows, IReadOnlyList<Preset> Presets, string DefaultPreset);
+
+/// <summary>A Jellysquash task that is running now.</summary>
+/// <param name="Task">"Scan", "Optimise" or "Redownload".</param>
+/// <param name="Name">Task name.</param>
+/// <param name="Progress">Progress, 0-100.</param>
+public sealed record RunningTask(string Task, string Name, double Progress);
+
+/// <summary>Images smaller than the current limits that could be downloaded again.</summary>
+/// <param name="Count">Number of images.</param>
+/// <param name="Estimated">How many of them were guessed (shrunk by 0.1 or 0.2, no record).</param>
+/// <param name="Kinds">Count per row.</param>
+public sealed record RedownloadSummary(int Count, int Estimated, Dictionary<ArtworkKind, int> Kinds);
 
 /// <summary>Everything the settings page shows about past work.</summary>
 /// <param name="LastScan">Last scan or optimise report, or <c>null</c>.</param>
@@ -35,7 +51,11 @@ public sealed record PluginInfo(int ProcessorCount, int AutomaticImagesAtOnce, I
 /// <param name="Failed">Images under Needs attention that failed.</param>
 /// <param name="Recent">Recent activity, newest first.</param>
 /// <param name="NeedsAttention">Images that failed or are over target, newest first.</param>
-public sealed record ActivityReport(ScanReport? LastScan, long ImagesOptimised, long BytesSaved, int Failed, IReadOnlyList<ActivityEntry> Recent, IReadOnlyList<AttentionEntry> NeedsAttention);
+/// <param name="ScanUpToDate">Whether the last scan used the current settings.</param>
+/// <param name="Running">The Jellysquash task running now, or <c>null</c>.</param>
+/// <param name="Redownload">Images that could be downloaded again.</param>
+/// <param name="LastRedownload">Result of the last "Download artwork again", or <c>null</c>.</param>
+public sealed record ActivityReport(ScanReport? LastScan, long ImagesOptimised, long BytesSaved, int Failed, IReadOnlyList<ActivityEntry> Recent, IReadOnlyList<AttentionEntry> NeedsAttention, bool ScanUpToDate, RunningTask? Running, RedownloadSummary Redownload, RedownloadReport? LastRedownload);
 
 /// <summary>
 /// Serves reports and row facts to the settings page. Administrators only.
@@ -45,18 +65,37 @@ public sealed record ActivityReport(ScanReport? LastScan, long ImagesOptimised, 
 [Authorize(Policy = Policies.RequiresElevation)]
 public class JellysquashController : ControllerBase
 {
+    private static readonly Dictionary<string, string> _taskKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Scan"] = ScanArtworkTask.TaskKey,
+        ["Optimise"] = OptimiseArtworkTask.TaskKey,
+        ["Redownload"] = RedownloadArtworkTask.TaskKey,
+    };
+
     private readonly ScanReportStore _store;
     private readonly ActivityStore _activity;
+    private readonly ShrunkFiles _shrunk;
+    private readonly RedownloadReportStore _redownload;
+    private readonly ITaskManager _taskManager;
+    private readonly Func<PluginConfiguration> _config;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JellysquashController"/> class.
     /// </summary>
     /// <param name="store">Report store.</param>
     /// <param name="activity">Activity store.</param>
-    public JellysquashController(ScanReportStore store, ActivityStore activity)
+    /// <param name="shrunk">Shrunk images.</param>
+    /// <param name="redownload">Last re-download report.</param>
+    /// <param name="taskManager">Task manager.</param>
+    /// <param name="config">Settings.</param>
+    public JellysquashController(ScanReportStore store, ActivityStore activity, ShrunkFiles shrunk, RedownloadReportStore redownload, ITaskManager taskManager, Func<PluginConfiguration> config)
     {
         _store = store;
         _activity = activity;
+        _shrunk = shrunk;
+        _redownload = redownload;
+        _taskManager = taskManager;
+        _config = config;
     }
 
     /// <summary>Gets the last scan, the running totals, recent activity and images that need attention.</summary>
@@ -69,13 +108,74 @@ public class JellysquashController : ControllerBase
     {
         var data = _activity.Snapshot();
         var attention = data.NeedsAttention.Values.OrderByDescending(a => a.TimeUtc).ToList();
+        var config = _config();
+        var scan = _store.Load();
+        var candidates = _shrunk.Candidates(config).Where(c => RedownloadArtworkTask.ImageTypeOf(c.Entry.Kind) is not null).ToList();
         return new ActivityReport(
-            _store.Load(),
+            scan,
             data.ImagesOptimised,
             data.BytesSaved,
             attention.Count(a => a.Error is not null),
             data.Recent,
-            attention);
+            attention,
+            scan is not null && string.Equals(scan.SettingsHash, config.SettingsHash(), StringComparison.Ordinal),
+            Running(),
+            new RedownloadSummary(
+                candidates.Count,
+                candidates.Count(c => c.Entry.Estimated),
+                candidates.GroupBy(c => c.Entry.Kind).ToDictionary(g => g.Key, g => g.Count())),
+            _redownload.Load());
+    }
+
+    /// <summary>Starts a Jellysquash task: Scan, Optimise or Redownload.</summary>
+    /// <param name="task">The task.</param>
+    /// <response code="204">Started.</response>
+    /// <response code="404">No such task.</response>
+    /// <response code="409">A Jellysquash task is already running.</response>
+    /// <returns>No content.</returns>
+    [HttpPost("Run/{task}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public ActionResult Start([FromRoute] string task)
+    {
+        if (!_taskKeys.TryGetValue(task, out var key) || Worker(key) is not { } worker)
+        {
+            return NotFound();
+        }
+
+        if (Running() is not null)
+        {
+            return Conflict();
+        }
+
+        _taskManager.QueueScheduledTask(worker.ScheduledTask, new TaskOptions());
+        return NoContent();
+    }
+
+    /// <summary>Stops the running Jellysquash task. Work already done stays done.</summary>
+    /// <response code="204">Stopped, or nothing was running.</response>
+    /// <returns>No content.</returns>
+    [HttpDelete("Run")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public ActionResult Stop()
+    {
+        foreach (var worker in Workers().Where(w => w.State != TaskState.Idle))
+        {
+            _taskManager.Cancel(worker);
+        }
+
+        return NoContent();
+    }
+
+    private IEnumerable<IScheduledTaskWorker> Workers() => _taskManager.ScheduledTasks.Where(w => _taskKeys.ContainsValue(w.ScheduledTask.Key));
+
+    private IScheduledTaskWorker? Worker(string key) => _taskManager.ScheduledTasks.FirstOrDefault(w => w.ScheduledTask.Key == key);
+
+    private RunningTask? Running()
+    {
+        var worker = Workers().FirstOrDefault(w => w.State != TaskState.Idle);
+        return worker is null ? null : new RunningTask(_taskKeys.First(kv => kv.Value == worker.ScheduledTask.Key).Key, worker.Name, worker.CurrentProgress ?? 0);
     }
 
     /// <summary>Gets the rows and the automatic "Images processed at the same time".</summary>
@@ -87,5 +187,7 @@ public class JellysquashController : ControllerBase
     public ActionResult<PluginInfo> GetInfo() => new PluginInfo(
         Environment.ProcessorCount,
         PluginConfiguration.AutomaticImagesAtOnce,
-        KindInfo.All.Select(k => new RowInfo(k.Kind, k.Label, k.Description, k.RatioWidth, k.RatioHeight, k.Formats, ArtworkRule.DefaultFor(k))).ToList());
+        KindInfo.All.Select(k => new RowInfo(k.Kind, k.Label, k.Description, k.RatioWidth, k.RatioHeight, k.Formats, ArtworkRule.DefaultFor(k))).ToList(),
+        Presets.All,
+        Presets.DefaultName);
 }

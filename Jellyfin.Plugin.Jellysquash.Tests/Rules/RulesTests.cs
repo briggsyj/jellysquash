@@ -48,21 +48,21 @@ public class RulesTests
     }
 
     [Theory]
-    [InlineData(ArtworkKind.PrimaryVideo, OutputFormat.Jpeg, 1000, 1500, 200)]
-    [InlineData(ArtworkKind.PrimaryEpisode, OutputFormat.Jpeg, 1280, 720, 150)]
-    [InlineData(ArtworkKind.PrimaryPerson, OutputFormat.Jpeg, 600, 900, 80)]
-    [InlineData(ArtworkKind.PrimaryMusic, OutputFormat.Jpeg, 1000, 1000, 200)]
-    [InlineData(ArtworkKind.Art, OutputFormat.Webp, 800, 0, 150)]
-    [InlineData(ArtworkKind.Backdrop, OutputFormat.Jpeg, 2560, 1440, 500)]
-    [InlineData(ArtworkKind.Banner, OutputFormat.Jpeg, 1000, 0, 150)]
-    [InlineData(ArtworkKind.Logo, OutputFormat.Webp, 800, 0, 150)]
-    [InlineData(ArtworkKind.Thumb, OutputFormat.Jpeg, 1280, 720, 150)]
-    [InlineData(ArtworkKind.Disc, OutputFormat.Webp, 800, 800, 250)]
-    [InlineData(ArtworkKind.Box, OutputFormat.Jpeg, 1000, 0, 300)]
-    [InlineData(ArtworkKind.BoxRear, OutputFormat.Jpeg, 1000, 0, 300)]
-    [InlineData(ArtworkKind.Screenshot, OutputFormat.Jpeg, 1280, 0, 200)]
-    [InlineData(ArtworkKind.Menu, OutputFormat.Jpeg, 1280, 0, 200)]
-    [InlineData(ArtworkKind.Chapter, OutputFormat.Jpeg, 640, 0, 150)]
+    [InlineData(ArtworkKind.PrimaryVideo, OutputFormat.Jpeg, 1400, 2100, 390)]
+    [InlineData(ArtworkKind.PrimaryEpisode, OutputFormat.Jpeg, 1920, 1080, 340)]
+    [InlineData(ArtworkKind.PrimaryPerson, OutputFormat.Jpeg, 800, 1200, 140)]
+    [InlineData(ArtworkKind.PrimaryMusic, OutputFormat.Jpeg, 1400, 1400, 390)]
+    [InlineData(ArtworkKind.Art, OutputFormat.Webp, 1000, 0, 230)]
+    [InlineData(ArtworkKind.Backdrop, OutputFormat.Jpeg, 3840, 2160, 1100)]
+    [InlineData(ArtworkKind.Banner, OutputFormat.Jpeg, 1500, 0, 340)]
+    [InlineData(ArtworkKind.Logo, OutputFormat.Webp, 1200, 0, 340)]
+    [InlineData(ArtworkKind.Thumb, OutputFormat.Jpeg, 1920, 1080, 340)]
+    [InlineData(ArtworkKind.Disc, OutputFormat.Webp, 1000, 1000, 390)]
+    [InlineData(ArtworkKind.Box, OutputFormat.Jpeg, 1400, 0, 590)]
+    [InlineData(ArtworkKind.BoxRear, OutputFormat.Jpeg, 1400, 0, 590)]
+    [InlineData(ArtworkKind.Screenshot, OutputFormat.Jpeg, 1920, 0, 450)]
+    [InlineData(ArtworkKind.Menu, OutputFormat.Jpeg, 1920, 0, 450)]
+    [InlineData(ArtworkKind.Chapter, OutputFormat.Jpeg, 960, 0, 280)]
     public void Defaults_match_the_design(ArtworkKind kind, OutputFormat format, int width, int height, int kb)
     {
         var rule = new PluginConfiguration().GetRule(kind);
@@ -113,14 +113,14 @@ public class RulesTests
         row.MaxWidth = -5;
         row.ShrinkOverKb = 0;
         var rule = config.GetRule(ArtworkKind.PrimaryVideo);
-        Assert.Equal((70, 1000, 1500, 200 * 1024L, 75, 10), (rule.Quality, rule.BoxWidth, rule.BoxHeight, rule.ShrinkOverBytes, rule.MinScalePercent, rule.MinSavingPercent));
+        Assert.Equal((70, 1400, 2100, 390 * 1024L, 75, 10), (rule.Quality, rule.BoxWidth, rule.BoxHeight, rule.ShrinkOverBytes, rule.MinScalePercent, rule.MinSavingPercent));
     }
 
     [Fact]
     public void Missing_rows_use_defaults()
     {
         var config = new PluginConfiguration { Rules = [] };
-        Assert.Equal(2560, config.GetRule(ArtworkKind.Backdrop).BoxWidth);
+        Assert.Equal(3840, config.GetRule(ArtworkKind.Backdrop).BoxWidth);
     }
 
     [Fact]

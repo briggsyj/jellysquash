@@ -26,6 +26,17 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
+        try
+        {
+            if (Configuration.Migrate())
+            {
+                SaveConfiguration();
+            }
+        }
+        catch (Exception)
+        {
+            // A settings file that can't be migrated keeps working with its old values.
+        }
     }
 
     /// <summary>Gets the running plugin instance.</summary>

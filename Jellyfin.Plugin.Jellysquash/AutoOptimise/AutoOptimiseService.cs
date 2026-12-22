@@ -30,6 +30,7 @@ public sealed class AutoOptimiseService : IHostedService, IDisposable
     /// <param name="optimiser">Optimiser.</param>
     /// <param name="checkedFiles">Files already checked.</param>
     /// <param name="activity">Activity store.</param>
+    /// <param name="shrunk">Shrunk images.</param>
     /// <param name="config">Settings.</param>
     /// <param name="logger">Logger.</param>
     public AutoOptimiseService(
@@ -37,6 +38,7 @@ public sealed class AutoOptimiseService : IHostedService, IDisposable
         ArtworkOptimiser optimiser,
         CheckedFiles checkedFiles,
         ActivityStore activity,
+        ShrunkFiles shrunk,
         Func<PluginConfiguration> config,
         ILogger<AutoOptimiseService> logger)
     {
@@ -63,12 +65,14 @@ public sealed class AutoOptimiseService : IHostedService, IDisposable
                 var result = optimiser.Optimise(image, token);
                 checkedFiles.Record(result, hash);
                 activity.Record(result, ProcessedBy.Automatic);
+                shrunk.Record(result, optimiser.RuleFor(image.Kind));
                 return result;
             },
             () =>
             {
                 checkedFiles.Flush();
                 activity.Flush();
+                shrunk.Flush();
             },
             logger);
     }

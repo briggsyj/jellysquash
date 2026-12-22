@@ -33,7 +33,7 @@ public class ConfigPageTests
 
         var settings = typeof(PluginConfiguration)
             .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .Where(p => p.CanWrite)
+            .Where(p => p.CanWrite && p.Name != nameof(PluginConfiguration.ConfigVersion))
             .Select(p => p.Name);
 
         Assert.All(settings, name => Assert.Contains(name, ids));
@@ -46,13 +46,24 @@ public class ConfigPageTests
         Assert.Contains(Plugin.PluginGuid, html, System.StringComparison.Ordinal);
         Assert.Contains("Jellysquash/Info", html, System.StringComparison.Ordinal);
         Assert.Contains("Jellysquash/Report", html, System.StringComparison.Ordinal);
+        Assert.Contains("Jellysquash/Run/", html, System.StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Destructive_steps_ask_first()
+    {
+        var html = Html();
+        foreach (var text in new[] { "Replace your custom values?", "Reset to the defaults?", "Save and optimise library", "Save only", "can\\'t be undone", "Download again", "Optimising replaces the original files." })
+        {
+            Assert.Contains(text, html, System.StringComparison.Ordinal);
+        }
     }
 
     [Fact]
     public void Sections_are_in_the_agreed_order()
     {
         var html = Html();
-        string[] order = ["Last scan", "Needs attention", "Saved so far", "Recent activity", "Automatic", "STEP 1", "Performance", "Artwork limits", "Advanced"];
+        string[] order = ["Overview", "Configuration", "Saved so far", "Needs attention", "Scan and optimise", "Recent activity", "Preset", "Artwork limits", "Automatic", "Images at once", "Advanced"];
         var positions = order.Select(t => html.IndexOf(">" + t + "<", System.StringComparison.Ordinal)).ToList();
         Assert.DoesNotContain(-1, positions);
         Assert.Equal(positions.Order(), positions);

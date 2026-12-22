@@ -60,6 +60,9 @@ public sealed record ScanReport
     /// <summary>Gets the estimated total size of those images after optimising.</summary>
     public long EstimatedBytes { get; init; }
 
+    /// <summary>Gets the settings the report was made with, to tell when it is out of date.</summary>
+    public string SettingsHash { get; init; } = string.Empty;
+
     /// <summary>Gets totals per row.</summary>
     public Dictionary<ArtworkKind, KindTotals> Kinds { get; init; } = [];
 

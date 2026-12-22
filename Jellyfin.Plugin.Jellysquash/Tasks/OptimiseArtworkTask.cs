@@ -14,7 +14,7 @@ namespace Jellyfin.Plugin.Jellysquash.Tasks;
 /// <summary>
 /// "Optimise artwork": finds and fixes artwork over the limits in one pass.
 /// </summary>
-public class OptimiseArtworkTask : IScheduledTask
+public class OptimiseArtworkTask : IScheduledTask, IConfigurableScheduledTask
 {
     /// <summary>The task's key.</summary>
     public const string TaskKey = "JellysquashOptimiseArtwork";
@@ -23,6 +23,7 @@ public class OptimiseArtworkTask : IScheduledTask
     private readonly ArtworkOptimiser _optimiser;
     private readonly ScanReportStore _store;
     private readonly ActivityStore _activity;
+    private readonly ShrunkFiles _shrunk;
     private readonly Func<PluginConfiguration> _config;
     private readonly ILogger<OptimiseArtworkTask> _logger;
 
@@ -33,14 +34,16 @@ public class OptimiseArtworkTask : IScheduledTask
     /// <param name="optimiser">Optimiser.</param>
     /// <param name="store">Report store, refreshed when the run ends.</param>
     /// <param name="activity">Activity store.</param>
+    /// <param name="shrunk">Shrunk images.</param>
     /// <param name="config">Settings.</param>
     /// <param name="logger">Logger.</param>
-    public OptimiseArtworkTask(ArtworkRunner runner, ArtworkOptimiser optimiser, ScanReportStore store, ActivityStore activity, Func<PluginConfiguration> config, ILogger<OptimiseArtworkTask> logger)
+    public OptimiseArtworkTask(ArtworkRunner runner, ArtworkOptimiser optimiser, ScanReportStore store, ActivityStore activity, ShrunkFiles shrunk, Func<PluginConfiguration> config, ILogger<OptimiseArtworkTask> logger)
     {
         _runner = runner;
         _optimiser = optimiser;
         _store = store;
         _activity = activity;
+        _shrunk = shrunk;
         _config = config;
         _logger = logger;
     }
@@ -52,10 +55,19 @@ public class OptimiseArtworkTask : IScheduledTask
     public string Key => TaskKey;
 
     /// <inheritdoc />
-    public string Description => "Finds and fixes artwork over the limits in one pass. No scan needed first.";
+    public string Description => "Replaces artwork over the limits with smaller copies. Can't be undone. Started from the Jellysquash page.";
 
     /// <inheritdoc />
     public string Category => "Jellysquash";
+
+    /// <inheritdoc />
+    public bool IsHidden => true;
+
+    /// <inheritdoc />
+    public bool IsEnabled => true;
+
+    /// <inheritdoc />
+    public bool IsLogged => true;
 
     /// <summary>Gets the totals of the most recent run in this process.</summary>
     public RunSummary? LastSummary { get; private set; }
@@ -76,6 +88,7 @@ public class OptimiseArtworkTask : IScheduledTask
                     summary.Add(r);
                     results.Add(r);
                     _activity.Record(r, ProcessedBy.OptimiseTask);
+                    _shrunk.Record(r, _optimiser.RuleFor(r.Kind));
                 },
                 _config().EffectiveImagesAtOnce,
                 progress,
@@ -89,10 +102,11 @@ public class OptimiseArtworkTask : IScheduledTask
         finally
         {
             _activity.Flush();
+            _shrunk.Flush();
             if (!cancelled)
             {
                 // Everything fixable was fixed: the last-scan figures now show what is left.
-                _store.Save(ScanReport.From(results, Name, cancelled, DateTime.UtcNow));
+                _store.Save(ScanReport.From(results, Name, cancelled, DateTime.UtcNow) with { SettingsHash = _config().SettingsHash() });
             }
 
             _logger.LogInformation("{Summary}", summary.Describe(Name, cancelled));

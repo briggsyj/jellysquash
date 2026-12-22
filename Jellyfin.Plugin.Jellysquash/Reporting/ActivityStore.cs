@@ -18,6 +18,9 @@ public enum ProcessedBy
 
     /// <summary>The "Scan artwork" task (failures only).</summary>
     ScanTask,
+
+    /// <summary>"Download artwork again" after a move to larger limits.</summary>
+    Redownload,
 }
 
 /// <summary>One processed image in Recent activity.</summary>
