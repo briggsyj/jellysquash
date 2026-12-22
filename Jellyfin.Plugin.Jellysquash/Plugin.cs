@@ -40,6 +40,9 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <inheritdoc />
     public override Guid Id => Guid.Parse(PluginGuid, CultureInfo.InvariantCulture);
 
+    /// <summary>Gets the settings page name, which includes the plugin version, e.g. <c>Jellysquash.0.2.1.0</c>.</summary>
+    public string PageName => $"{Name}.{Version}";
+
     /// <inheritdoc />
     public IEnumerable<PluginPageInfo> GetPages()
     {
@@ -47,7 +50,10 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         [
             new PluginPageInfo
             {
-                Name = Name,
+                // The version is part of the page's address, so a browser or proxy cache can
+                // never serve the previous version's settings page after an update.
+                Name = PageName,
+                DisplayName = Name,
                 EmbeddedResourcePath = $"{GetType().Namespace}.Configuration.configPage.html",
             },
         ];

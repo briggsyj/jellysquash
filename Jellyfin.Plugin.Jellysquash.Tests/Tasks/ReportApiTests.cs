@@ -101,3 +101,19 @@ public sealed class ReportApiTests : IDisposable
         Assert.Equal("RequiresElevation", attribute.Policy);
     }
 }
+
+public sealed class LegacyReportTests : IDisposable
+{
+    private readonly TempDir _dir = new();
+
+    public void Dispose() => _dir.Dispose();
+
+    [Fact]
+    public void Report_saved_by_0_1_counts_as_no_scan()
+    {
+        File.WriteAllText(Path.Combine(_dir.Path, ScanReportStore.FileName), "{\"GeneratedUtc\":\"2026-12-21T19:39:57Z\",\"Checked\":10,\"Oversized\":3,\"Categories\":{\"Poster\":{\"Count\":3}}}");
+        var store = new ScanReportStore(() => _dir.Path);
+        Assert.Null(store.Load());
+        Assert.False(store.Exists);
+    }
+}

@@ -1,3 +1,4 @@
+using NSubstitute;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -55,5 +56,23 @@ public class ConfigPageTests
         var positions = order.Select(t => html.IndexOf(">" + t + "<", System.StringComparison.Ordinal)).ToList();
         Assert.DoesNotContain(-1, positions);
         Assert.Equal(positions.Order(), positions);
+    }
+}
+
+public class PluginPageTests
+{
+    [Fact]
+    public void Settings_page_address_includes_the_version()
+    {
+        var paths = NSubstitute.Substitute.For<MediaBrowser.Common.Configuration.IApplicationPaths>();
+        paths.PluginConfigurationsPath.Returns(System.IO.Path.GetTempPath());
+        paths.PluginsPath.Returns(System.IO.Path.GetTempPath());
+        var plugin = new Plugin(paths, NSubstitute.Substitute.For<MediaBrowser.Model.Serialization.IXmlSerializer>());
+
+        var page = Assert.Single(plugin.GetPages());
+
+        Assert.Equal("Jellysquash." + plugin.Version, page.Name);
+        Assert.Equal("Jellysquash", page.DisplayName);
+        Assert.Matches(@"^Jellysquash\.\d+\.\d+\.\d+\.\d+$", page.Name);
     }
 }
