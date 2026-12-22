@@ -44,7 +44,7 @@
 ## 8. Integration checks
 
 - [x] 8.1 Run the full test suite and a Release build; verify all tests pass and the output contains no SkiaSharp binaries
-- [ ] 8.2 Maintainer (user): set `main` as the default branch, push tag `v0.1.0`, enable Pages from `gh-pages`; verify the release exists and the manifest URL returns JSON
+- [x] 8.2 Maintainer (user): set `main` as the default branch, push tag `v0.1.0`, enable Pages from `gh-pages`; verify the release exists and the manifest URL returns JSON
 - [ ] 8.3 On puddle (user): add the repository URL, install from the catalogue, run "Scan artwork" on a test library copy, then "Optimise artwork", then the Ray Gunn benchmark from `docs/handoff.md`; verify new-size loads are well under 1 s
 
 ## Workflow follow-up
