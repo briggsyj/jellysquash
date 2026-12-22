@@ -34,12 +34,12 @@ on by default. When off, image changes SHALL be ignored.
 - **THEN** the poster is left as downloaded
 
 ### Requirement: No feedback loop
-The system SHALL NOT cause image updates in Jellyfin itself, and SHALL NOT
-re-process an image it has just written.
+The system SHALL NOT queue images because of item updates it makes itself,
+and SHALL NOT re-process an image it has just written.
 
 #### Scenario: Own write
-- **WHEN** the system replaces an image
-- **THEN** no further item update is triggered, and the image is not queued again
+- **WHEN** the system replaces an image and updates Jellyfin's record of it
+- **THEN** the item update it raises is ignored, and the image is not queued again
 
 ### Requirement: Does not block Jellyfin
 Queuing SHALL return immediately, so library scans and metadata refreshes are

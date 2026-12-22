@@ -57,7 +57,7 @@ public sealed class StartupScan : IHostedService, IDisposable
     /// </summary>
     internal void RemoveSchedules()
     {
-        foreach (var worker in _taskManager.ScheduledTasks.Where(t => t.ScheduledTask.Key is ScanArtworkTask.TaskKey or OptimiseArtworkTask.TaskKey or RedownloadArtworkTask.TaskKey))
+        foreach (var worker in _taskManager.ScheduledTasks.Where(t => t.ScheduledTask.Key is ScanArtworkTask.TaskKey or OptimiseArtworkTask.TaskKey or RedownloadArtworkTask.TaskKey or FixImageRecordsTask.TaskKey))
         {
             if (worker.Triggers.Count > 0)
             {
@@ -78,6 +78,12 @@ public sealed class StartupScan : IHostedService, IDisposable
                 if (_taskManager.ScheduledTasks.Any(t => t.ScheduledTask.Key == ScanArtworkTask.TaskKey))
                 {
                     RemoveSchedules();
+                    if (_taskManager.ScheduledTasks.FirstOrDefault(t => t.ScheduledTask.Key == FixImageRecordsTask.TaskKey)?.ScheduledTask is FixImageRecordsTask { Done: false })
+                    {
+                        _logger.LogInformation("Jellysquash: correcting the records of artwork optimised by earlier versions");
+                        _taskManager.QueueIfNotRunning<FixImageRecordsTask>();
+                    }
+
                     if (!_store.Exists)
                     {
                         _logger.LogInformation("Jellysquash: no scan yet, running Scan artwork once");

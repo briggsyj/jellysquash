@@ -9,7 +9,7 @@ using MediaBrowser.Controller.Library;
 namespace Jellyfin.Plugin.Jellysquash.Library;
 
 /// <summary>
-/// Points Jellyfin's item or chapter record at a converted file (design D6).
+/// Updates Jellyfin's item or chapter record after a file was replaced: path, date and size.
 /// </summary>
 public class LibraryRecordUpdater : IArtworkRecordUpdater
 {
@@ -28,10 +28,11 @@ public class LibraryRecordUpdater : IArtworkRecordUpdater
     }
 
     /// <inheritdoc />
-    public void UpdatePath(ArtworkImage image, string newPath)
+    public void Update(ArtworkImage image, string? newPath, int width, int height)
     {
         ArgumentNullException.ThrowIfNull(image);
         var item = _libraryManager.GetItemById(image.ItemId) ?? throw new InvalidOperationException("Item not found");
+        newPath ??= image.Path;
         var modified = File.GetLastWriteTimeUtc(newPath);
 
         if (image.ChapterIndex >= 0)
@@ -43,7 +44,11 @@ public class LibraryRecordUpdater : IArtworkRecordUpdater
                   ?? throw new InvalidOperationException("Chapter image not found");
             chapter.ImagePath = newPath;
             chapter.ImageDateModified = modified;
-            _chapterManager.SaveChapters(item, chapters);
+            using (SelfUpdate.Begin())
+            {
+                _chapterManager.SaveChapters(item, chapters);
+            }
+
             return;
         }
 
@@ -51,6 +56,15 @@ public class LibraryRecordUpdater : IArtworkRecordUpdater
             ?? throw new InvalidOperationException("Image not found on item");
         info.Path = newPath;
         info.DateModified = modified;
-        item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, CancellationToken.None).GetAwaiter().GetResult();
+        if (width > 0 && height > 0)
+        {
+            info.Width = width;
+            info.Height = height;
+        }
+
+        using (SelfUpdate.Begin())
+        {
+            item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, CancellationToken.None).GetAwaiter().GetResult();
+        }
     }
 }

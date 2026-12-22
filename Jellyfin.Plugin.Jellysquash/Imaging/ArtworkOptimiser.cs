@@ -175,6 +175,11 @@ public class ArtworkOptimiser
 
     private static bool IsVectorFile(string path) => path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Gets the size after the EXIF orientation.</summary>
+    /// <param name="codec">The codec.</param>
+    /// <returns>The width and height.</returns>
+    internal static (int Width, int Height) OrientedSizeOf(SKCodec codec) => OrientedSize(codec);
+
     private static (int Width, int Height) OrientedSize(SKCodec codec)
     {
         var info = codec.Info;
@@ -188,11 +193,8 @@ public class ArtworkOptimiser
     {
         var path = image.Path;
         byte[] original;
-        DateTime modifiedUtc;
         try
         {
-            modifiedUtc = File.GetLastWriteTimeUtc(path);
-
             // One large read: cheap over SMB, unlike Skia's 1 KB reads.
             original = File.ReadAllBytes(path);
         }
@@ -308,11 +310,12 @@ public class ArtworkOptimiser
         {
             if (newPath is null)
             {
-                ReplaceAtomically(path, best, modifiedUtc, cancellationToken);
+                ReplaceAtomically(path, best, cancellationToken);
+                UpdateRecord(image, bestWidth, bestHeight);
             }
             else
             {
-                WriteConverted(image, newPath, best, cancellationToken);
+                WriteConverted(image, newPath, best, bestWidth, bestHeight, cancellationToken);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -324,7 +327,7 @@ public class ArtworkOptimiser
     }
 
     /// <summary>Writes the new file, points Jellyfin at it, then deletes the old file (design D6).</summary>
-    private void WriteConverted(ArtworkImage image, string newPath, byte[] content, CancellationToken cancellationToken)
+    private void WriteConverted(ArtworkImage image, string newPath, byte[] content, int width, int height, CancellationToken cancellationToken)
     {
         var tempPath = PathRules.TempPathFor(newPath);
         DeleteQuietly(tempPath);
@@ -343,7 +346,7 @@ public class ArtworkOptimiser
 
         try
         {
-            _records.UpdatePath(image, newPath);
+            _records.Update(image, newPath, width, height);
         }
         catch (Exception ex)
         {
@@ -353,6 +356,28 @@ public class ArtworkOptimiser
 
         // Jellyfin now uses the new file. If this delete fails, both files exist and nothing is lost.
         DeleteQuietly(image.Path);
+    }
+
+    /// <summary>
+    /// Gives Jellyfin the replaced file's new date and size, so its image tag changes and
+    /// clients fetch the smaller file. The file is already replaced, so a failure is only logged:
+    /// Jellyfin then notices the new date at its next refresh of the item.
+    /// </summary>
+    private void UpdateRecord(ArtworkImage image, int width, int height)
+    {
+        if (image.ItemId == Guid.Empty)
+        {
+            return;
+        }
+
+        try
+        {
+            _records.Update(image, null, width, height);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Jellysquash: {Path} was optimised but Jellyfin's record of it could not be updated", image.Path);
+        }
     }
 
     /// <summary>Decodes and applies the EXIF orientation.</summary>
@@ -462,7 +487,7 @@ public class ArtworkOptimiser
         stream.Flush(flushToDisk: true);
     }
 
-    private static void ReplaceAtomically(string path, byte[] content, DateTime modifiedUtc, CancellationToken cancellationToken)
+    private static void ReplaceAtomically(string path, byte[] content, CancellationToken cancellationToken)
     {
         var tempPath = PathRules.TempPathFor(path);
         DeleteQuietly(tempPath); // stale temp from an interrupted run
@@ -470,7 +495,6 @@ public class ArtworkOptimiser
         {
             WriteFile(tempPath, content);
             CopyUnixMode(path, tempPath);
-            File.SetLastWriteTimeUtc(tempPath, modifiedUtc);
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(tempPath, path, overwrite: true);
         }
@@ -479,9 +503,6 @@ public class ArtworkOptimiser
             DeleteQuietly(tempPath);
             throw;
         }
-
-        // Some file systems touch the mtime on rename; set it again on the final file.
-        File.SetLastWriteTimeUtc(path, modifiedUtc);
     }
 
     private static void CopyUnixMode(string from, string to)
