@@ -640,7 +640,7 @@
                     $('#jsqLastRedownload').hidden = !last;
                     if (last) {
                         $('#jsqLastRedownload').textContent = 'Downloaded again ' + when(last.GeneratedUtc) + (last.Cancelled ? ' (stopped early)' : '') + ': '
-                            + last.Replaced + ' replaced with larger artwork, ' + last.Kept + ' kept (nothing larger at the provider), ' + last.Failed + ' failed.';
+                            + last.Replaced + ' replaced with larger artwork' + (last.Exact ? ' (' + last.Exact + ' the exact original)' : '') + ', ' + last.Kept + ' kept (nothing larger at the provider), ' + last.Failed + ' failed.';
                     }
 
                     // Needs attention

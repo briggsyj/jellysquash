@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using Jellyfin.Plugin.Jellysquash.Configuration;
 using Jellyfin.Plugin.Jellysquash.Rules;
+using Jellyfin.Plugin.Jellysquash.Sources;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
 
@@ -19,6 +20,7 @@ public class ArtworkOptimiser
 
     private readonly Func<PluginConfiguration> _config;
     private readonly IArtworkRecordUpdater _records;
+    private readonly RecentDownloads? _downloads;
     private readonly ILogger<ArtworkOptimiser> _logger;
 
     /// <summary>
@@ -27,11 +29,13 @@ public class ArtworkOptimiser
     /// <param name="config">Returns the current settings (read for every image).</param>
     /// <param name="records">Updates Jellyfin's record after a format change.</param>
     /// <param name="logger">Logger.</param>
-    public ArtworkOptimiser(Func<PluginConfiguration> config, IArtworkRecordUpdater records, ILogger<ArtworkOptimiser> logger)
+    /// <param name="downloads">Recent downloads, to find where an original came from.</param>
+    public ArtworkOptimiser(Func<PluginConfiguration> config, IArtworkRecordUpdater records, ILogger<ArtworkOptimiser> logger, RecentDownloads? downloads = null)
     {
         _config = config;
         _records = records;
         _logger = logger;
+        _downloads = downloads;
     }
 
     /// <summary>Gets the effective rule for an image's row.</summary>
@@ -216,7 +220,7 @@ public class ArtworkOptimiser
         var length = original.LongLength;
         var rule = RuleFor(image.Kind);
         var sourceFormat = codec.EncodedFormat;
-        var baseResult = new FileResult(image, FileOutcome.WithinLimits, width, height, length, width, height, length) { TargetBytes = rule.ShrinkOverBytes };
+        var baseResult = new FileResult(image, FileOutcome.WithinLimits, width, height, length, width, height, length) { TargetBytes = rule.ShrinkOverBytes, SourceUrl = _downloads?.Find(original) };
         if (!IsSupported(sourceFormat))
         {
             return baseResult with { Outcome = FileOutcome.Unsupported };

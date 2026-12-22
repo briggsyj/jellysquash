@@ -9,6 +9,7 @@ using Jellyfin.Plugin.Jellysquash.Imaging;
 using Jellyfin.Plugin.Jellysquash.Library;
 using Jellyfin.Plugin.Jellysquash.Reporting;
 using Jellyfin.Plugin.Jellysquash.Rules;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Tasks;
@@ -133,7 +134,7 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
         var config = _config();
         var candidates = Candidates(_shrunk, _scope, config);
         var items = candidates.GroupBy(c => c.Entry.ItemId).ToList();
-        int replaced = 0, kept = 0, failed = 0, done = 0;
+        int replaced = 0, kept = 0, failed = 0, exact = 0, done = 0;
         var cancelled = false;
         progress.Report(0);
         try
@@ -142,8 +143,9 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
             foreach (var group in items)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var (r, k, f) = await RedownloadItemAsync(group.Key, group.ToList(), config, cancellationToken).ConfigureAwait(false);
+                var (r, k, f, e) = await RedownloadItemAsync(group.Key, group.ToList(), config, cancellationToken).ConfigureAwait(false);
                 replaced += r;
+                exact += e;
                 kept += k;
                 failed += f;
                 progress.Report(100d * ++done / Math.Max(1, items.Count));
@@ -167,11 +169,13 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
                 Replaced = replaced,
                 Kept = kept,
                 Failed = failed,
+                Exact = exact,
             });
             _logger.LogInformation(
-                "Jellysquash Download artwork again {State}: {Replaced} replaced, {Kept} kept (nothing larger), {Failed} failed, of {Requested}",
+                "Jellysquash Download artwork again {State}: {Replaced} replaced ({Exact} from the original's address), {Kept} kept (nothing larger), {Failed} failed, of {Requested}",
                 cancelled ? "cancelled" : "finished",
                 replaced,
+                exact,
                 kept,
                 failed,
                 candidates.Count);
@@ -180,28 +184,61 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
         progress.Report(100);
     }
 
-    private async Task<(int Replaced, int Kept, int Failed)> RedownloadItemAsync(Guid itemId, List<RedownloadCandidate> candidates, PluginConfiguration config, CancellationToken cancellationToken)
+    private async Task<(int Replaced, int Kept, int Failed, int Exact)> RedownloadItemAsync(Guid itemId, List<RedownloadCandidate> candidates, PluginConfiguration config, CancellationToken cancellationToken)
     {
         var item = _libraryManager.GetItemById(itemId);
         if (item is null)
         {
-            return (0, 0, candidates.Count);
+            return (0, 0, candidates.Count, 0);
         }
 
         var before = candidates.ToDictionary(c => c.Path, c => Stamp(c.Path), StringComparer.Ordinal);
-        var types = candidates.Select(c => ImageTypeOf(c.Entry.Kind)!.Value).Distinct().ToList();
-        try
+
+        // First the exact original, from the address Jellyfin downloaded it from.
+        var fromSource = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var c in candidates)
         {
-            await _refresher.RefreshImagesAsync(item, types, cancellationToken).ConfigureAwait(false);
+            if (_shrunk.Sources.UrlFor(c.Path) is not { } url)
+            {
+                continue;
+            }
+
+            var type = ImageTypeOf(c.Entry.Kind)!.Value;
+            try
+            {
+                using (SelfUpdate.Begin())
+                {
+                    await _refresher.SaveFromUrlAsync(item, type, IndexOf(item, type, c.Path), url, cancellationToken).ConfigureAwait(false);
+                }
+
+                fromSource.Add(c.Path);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogInformation("Jellysquash: could not download {Item}'s {Type} from its original address, asking the providers instead: {Error}", item.Name, type, ex.Message);
+            }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+
+        // Then the providers, for the rest.
+        var types = candidates.Where(c => !fromSource.Contains(c.Path)).Select(c => ImageTypeOf(c.Entry.Kind)!.Value).Distinct().ToList();
+        if (types.Count > 0)
         {
-            _logger.LogWarning(ex, "Jellysquash: could not download artwork again for {Item}", item.Name);
-            return (0, 0, candidates.Count);
+            try
+            {
+                await _refresher.RefreshImagesAsync(item, types, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Jellysquash: could not download artwork again for {Item}", item.Name);
+                if (fromSource.Count == 0)
+                {
+                    return (0, 0, candidates.Count, 0);
+                }
+            }
         }
 
         var current = (_libraryManager.GetItemById(itemId) ?? item).ImageInfos?.Select(i => i.Path).ToHashSet(StringComparer.Ordinal) ?? [];
-        int replaced = 0, kept = 0;
+        int replaced = 0, kept = 0, exact = 0;
         foreach (var c in candidates)
         {
             if (Stamp(c.Path) == before[c.Path] && current.Contains(c.Path))
@@ -215,6 +252,7 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
                 _shrunk.Forget(c.Path);
                 _activity.Forget(c.Path);
                 replaced++;
+                exact += fromSource.Contains(c.Path) ? 1 : 0;
             }
         }
 
@@ -223,7 +261,18 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
             OptimiseNewImages(itemId, candidates.Select(c => c.Entry.Kind).ToHashSet(), cancellationToken);
         }
 
-        return (replaced, kept, 0);
+        return (replaced, kept, 0, exact);
+    }
+
+    private static int? IndexOf(BaseItem item, ImageType type, string path)
+    {
+        if (type != ImageType.Backdrop)
+        {
+            return null;
+        }
+
+        var index = item.GetImages(type).Select(i => i.Path).ToList().IndexOf(path);
+        return index >= 0 ? index : null;
     }
 
     private void OptimiseNewImages(Guid itemId, HashSet<ArtworkKind> kinds, CancellationToken cancellationToken)

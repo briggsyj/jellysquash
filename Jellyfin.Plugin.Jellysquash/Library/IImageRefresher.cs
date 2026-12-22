@@ -15,4 +15,13 @@ public interface IImageRefresher
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task that completes when Jellyfin has finished.</returns>
     Task RefreshImagesAsync(BaseItem item, IReadOnlyList<ImageType> types, CancellationToken cancellationToken);
+
+    /// <summary>Downloads one image from a known address and saves it in place of the current one.</summary>
+    /// <param name="item">The item.</param>
+    /// <param name="type">The image type.</param>
+    /// <param name="index">The image's index for types with several images (backdrops), otherwise <c>null</c>.</param>
+    /// <param name="url">The address.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    Task SaveFromUrlAsync(BaseItem item, ImageType type, int? index, string url, CancellationToken cancellationToken);
 }

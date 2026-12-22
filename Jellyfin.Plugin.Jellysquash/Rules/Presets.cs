@@ -32,31 +32,34 @@ public static class Presets
     /// <summary>Name of the default preset.</summary>
     public const string DefaultName = "4K";
 
-    // Width and KB per row, for Mobile, 1080p, 1440p and 4K.
+    // Width and KB per row, for Low-end, Mobile, 1080p, 1440p and 4K.
     private static readonly (ArtworkKind Kind, int[] Width, int[] Kb)[] _table =
     [
-        (ArtworkKind.PrimaryVideo, [600, 800, 1000, 1400], [100, 150, 200, 390]),
-        (ArtworkKind.PrimaryEpisode, [960, 1280, 1280, 1920], [100, 150, 150, 340]),
-        (ArtworkKind.PrimaryPerson, [400, 500, 600, 800], [50, 60, 80, 140]),
-        (ArtworkKind.PrimaryMusic, [600, 800, 1000, 1400], [100, 150, 200, 390]),
-        (ArtworkKind.Art, [500, 600, 800, 1000], [80, 100, 150, 230]),
-        (ArtworkKind.Backdrop, [1280, 1920, 2560, 3840], [200, 350, 500, 1100]),
-        (ArtworkKind.Banner, [760, 1000, 1000, 1500], [80, 150, 150, 340]),
-        (ArtworkKind.Logo, [500, 600, 800, 1200], [80, 100, 150, 340]),
-        (ArtworkKind.Thumb, [960, 1280, 1280, 1920], [100, 150, 150, 340]),
-        (ArtworkKind.Disc, [500, 600, 800, 1000], [120, 180, 250, 390]),
-        (ArtworkKind.Box, [600, 800, 1000, 1400], [150, 220, 300, 590]),
-        (ArtworkKind.BoxRear, [600, 800, 1000, 1400], [150, 220, 300, 590]),
-        (ArtworkKind.Screenshot, [960, 1280, 1280, 1920], [120, 200, 200, 450]),
-        (ArtworkKind.Menu, [960, 1280, 1280, 1920], [120, 200, 200, 450]),
-        (ArtworkKind.Chapter, [480, 640, 640, 960], [80, 150, 150, 280]),
+        (ArtworkKind.PrimaryVideo, [240, 600, 800, 1000, 1400], [20, 100, 150, 200, 390]),
+        (ArtworkKind.PrimaryEpisode, [480, 960, 1280, 1280, 1920], [35, 100, 150, 150, 340]),
+        (ArtworkKind.PrimaryPerson, [200, 400, 500, 600, 800], [15, 50, 60, 80, 140]),
+        (ArtworkKind.PrimaryMusic, [300, 600, 800, 1000, 1400], [30, 100, 150, 200, 390]),
+        (ArtworkKind.Art, [300, 500, 600, 800, 1000], [30, 80, 100, 150, 230]),
+        (ArtworkKind.Backdrop, [720, 1280, 1920, 2560, 3840], [55, 200, 350, 500, 1100]),
+        (ArtworkKind.Banner, [400, 760, 1000, 1000, 1500], [35, 80, 150, 150, 340]),
+        (ArtworkKind.Logo, [300, 500, 600, 800, 1200], [35, 80, 100, 150, 340]),
+        (ArtworkKind.Thumb, [480, 960, 1280, 1280, 1920], [35, 100, 150, 150, 340]),
+        (ArtworkKind.Disc, [300, 500, 600, 800, 1000], [35, 120, 180, 250, 390]),
+        (ArtworkKind.Box, [240, 600, 800, 1000, 1400], [25, 150, 220, 300, 590]),
+        (ArtworkKind.BoxRear, [240, 600, 800, 1000, 1400], [25, 150, 220, 300, 590]),
+        (ArtworkKind.Screenshot, [480, 960, 1280, 1280, 1920], [40, 120, 200, 200, 450]),
+        (ArtworkKind.Menu, [480, 960, 1280, 1280, 1920], [40, 120, 200, 200, 450]),
+        (ArtworkKind.Chapter, [320, 480, 640, 640, 960], [25, 80, 150, 150, 280]),
     ];
 
-    private static readonly string[] _names = ["Mobile", "1080p", "1440p", "4K"];
+    private static readonly string[] _names = ["Low-end", "Mobile", "1080p", "1440p", "4K"];
+
+    // Low-end is for old, slow clients: much smaller files at a slightly lower quality.
+    private static readonly int[] _quality = [60, KindInfo.DefaultQuality, KindInfo.DefaultQuality, KindInfo.DefaultQuality, KindInfo.DefaultQuality];
 
     /// <summary>Gets the presets, smallest first.</summary>
     public static IReadOnlyList<Preset> All { get; } = _names
-        .Select((name, i) => new Preset(name, KindInfo.DefaultQuality, _table.Select(t => new PresetRow(t.Kind, t.Width[i], t.Kb[i])).ToList()))
+        .Select((name, i) => new Preset(name, _quality[i], _table.Select(t => new PresetRow(t.Kind, t.Width[i], t.Kb[i])).ToList()))
         .ToList();
 
     /// <summary>Gets the default preset.</summary>

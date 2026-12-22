@@ -14,7 +14,7 @@ public class PresetTests
         foreach (var preset in Presets.All)
         {
             Assert.Equal(KindInfo.All.Select(k => k.Kind).Order(), preset.Rows.Select(r => r.Kind).Order());
-            Assert.Equal(70, preset.Quality);
+            Assert.Equal(preset.Name == "Low-end" ? 60 : 70, preset.Quality);
         }
 
         foreach (var kind in KindInfo.All.Select(k => k.Kind))
@@ -22,6 +22,16 @@ public class PresetTests
             var widths = Presets.All.Select(p => p.For(kind).MaxWidth).ToList();
             Assert.Equal(widths.Order(), widths);
         }
+    }
+
+    [Fact]
+    public void Low_end_is_the_smallest_preset_with_360px_posters()
+    {
+        var lowEnd = Presets.All[0];
+        Assert.Equal("Low-end", lowEnd.Name);
+        Assert.Equal(240, lowEnd.For(ArtworkKind.PrimaryVideo).MaxWidth);
+        Assert.Equal(720, lowEnd.For(ArtworkKind.Backdrop).MaxWidth);
+        Assert.True(TestConfig.WithPreset("Low-end").Matches(lowEnd));
     }
 
     [Fact]

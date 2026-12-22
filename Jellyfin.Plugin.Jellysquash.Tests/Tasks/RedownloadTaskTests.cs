@@ -31,9 +31,23 @@ public sealed class RedownloadTaskTests : IDisposable
 
     private string Folder => Path.Combine(_dir.Path, "data");
 
-    private sealed class FakeRefresher(Action<BaseItem, IReadOnlyList<ImageType>> onRefresh) : IImageRefresher
+    private sealed class FakeRefresher(Action<BaseItem, IReadOnlyList<ImageType>> onRefresh, Action<string>? onSave = null) : IImageRefresher
     {
         public List<IReadOnlyList<ImageType>> Calls { get; } = [];
+
+        public List<(ImageType Type, int? Index, string Url)> Saves { get; } = [];
+
+        public Task SaveFromUrlAsync(BaseItem item, ImageType type, int? index, string url, CancellationToken cancellationToken)
+        {
+            Saves.Add((type, index, url));
+            if (onSave is null)
+            {
+                throw new System.Net.Http.HttpRequestException("404");
+            }
+
+            onSave(url);
+            return Task.CompletedTask;
+        }
 
         public Task RefreshImagesAsync(BaseItem item, IReadOnlyList<ImageType> types, CancellationToken cancellationToken)
         {
@@ -93,6 +107,66 @@ public sealed class RedownloadTaskTests : IDisposable
         Assert.True(task.IsHidden);
         Assert.Equal(ImageType.Primary, RedownloadArtworkTask.ImageTypeOf(ArtworkKind.PrimaryPerson));
         Assert.Null(RedownloadArtworkTask.ImageTypeOf(ArtworkKind.Chapter));
+    }
+
+    [Fact]
+    public async Task The_exact_original_is_downloaded_from_its_recorded_address()
+    {
+        var movieDir = Directory.CreateDirectory(Path.Combine(_dir.Path, "metadata", "ab")).FullName;
+        var original = TestImages.Jpeg(3840, 2160, noise: 0);
+        var backdrop = TestImages.Write(movieDir, "backdrop.jpg", original);
+        var movie = new Movie { Id = Guid.NewGuid(), Name = "Ray Gunn", ImageInfos = [new ItemImageInfo { Path = backdrop, Type = ImageType.Backdrop }] };
+        _library.Items.Add(movie);
+
+        // Jellyfin downloaded the backdrop; it is then shrunk at 1080p.
+        var downloads = new Jellyfin.Plugin.Jellysquash.Sources.RecentDownloads();
+        downloads.Add("https://image.tmdb.org/t/p/original/ray.jpg", original);
+        var optimiser = new ArtworkOptimiser(() => _config, _records, NullLogger<ArtworkOptimiser>.Instance, downloads);
+        var shrunk = new ShrunkFiles(() => Folder);
+        var first = optimiser.Optimise(new ArtworkImage(backdrop, ArtworkKind.Backdrop, movie.Id, movie.Name), CancellationToken.None);
+        Assert.Equal("https://image.tmdb.org/t/p/original/ray.jpg", first.SourceUrl);
+        shrunk.Record(first, optimiser.RuleFor(ArtworkKind.Backdrop));
+        shrunk.Flush();
+
+        // After a restart, at 4K: the same address is used, and the providers are not asked.
+        _config = new PluginConfiguration();
+        shrunk = new ShrunkFiles(() => Folder);
+        var refresher = new FakeRefresher((_, _) => throw new InvalidOperationException("providers not expected"), _ => File.WriteAllBytes(backdrop, original));
+        var report = new RedownloadReportStore(() => Folder);
+        var task = new RedownloadArtworkTask(_library.Manager, refresher, optimiser, new CheckedFiles(() => Folder), new ActivityStore(() => Folder), shrunk, report, new RedownloadScope(() => _dir.Path), () => _config, NullLogger<RedownloadArtworkTask>.Instance);
+
+        await task.ExecuteAsync(new SyncProgress(_ => { }), CancellationToken.None);
+
+        Assert.Equal((ImageType.Backdrop, (int?)0, "https://image.tmdb.org/t/p/original/ray.jpg"), Assert.Single(refresher.Saves));
+        Assert.Empty(refresher.Calls);
+        var result = report.Load()!;
+        Assert.Equal((1, 1, 1), (result.Requested, result.Replaced, result.Exact));
+    }
+
+    [Fact]
+    public async Task A_failed_original_address_falls_back_to_the_providers()
+    {
+        var movieDir = Directory.CreateDirectory(Path.Combine(_dir.Path, "metadata", "cd")).FullName;
+        var original = TestImages.Jpeg(3840, 2160, noise: 0);
+        var backdrop = TestImages.Write(movieDir, "backdrop.jpg", original);
+        var movie = new Movie { Id = Guid.NewGuid(), Name = "Ray Gunn", ImageInfos = [new ItemImageInfo { Path = backdrop, Type = ImageType.Backdrop }] };
+        _library.Items.Add(movie);
+        var downloads = new Jellyfin.Plugin.Jellysquash.Sources.RecentDownloads();
+        downloads.Add("https://example.org/gone.jpg", original);
+        var optimiser = new ArtworkOptimiser(() => _config, _records, NullLogger<ArtworkOptimiser>.Instance, downloads);
+        var shrunk = new ShrunkFiles(() => Folder);
+        shrunk.Record(optimiser.Optimise(new ArtworkImage(backdrop, ArtworkKind.Backdrop, movie.Id, movie.Name), CancellationToken.None), optimiser.RuleFor(ArtworkKind.Backdrop));
+
+        _config = new PluginConfiguration();
+        var refresher = new FakeRefresher((_, _) => File.WriteAllBytes(backdrop, original));
+        var report = new RedownloadReportStore(() => Folder);
+        var task = new RedownloadArtworkTask(_library.Manager, refresher, optimiser, new CheckedFiles(() => Folder), new ActivityStore(() => Folder), shrunk, report, new RedownloadScope(() => _dir.Path), () => _config, NullLogger<RedownloadArtworkTask>.Instance);
+
+        await task.ExecuteAsync(new SyncProgress(_ => { }), CancellationToken.None);
+
+        Assert.Single(refresher.Saves);
+        Assert.Equal([ImageType.Backdrop], Assert.Single(refresher.Calls));
+        Assert.Equal((1, 0), (report.Load()!.Replaced, report.Load()!.Exact));
     }
 
     [Fact]
