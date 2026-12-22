@@ -55,16 +55,6 @@ complete image. Temporary files SHALL be removed on failure or cancellation.
 - **WHEN** a temporary file from an interrupted earlier run is found
 - **THEN** it is deleted and never treated as artwork
 
-### Requirement: Preserve modified time
-When the format is unchanged, the system SHALL give the replaced file the
-original's last-modified time and SHALL NOT update Jellyfin's stored image
-information. When the format changes, Jellyfin's stored image path SHALL be
-updated.
-
-#### Scenario: After replacement
-- **WHEN** `folder.jpg` is replaced as JPEG
-- **THEN** its last-modified time equals the original's
-
 ### Requirement: Idempotent
 Running the optimisation again SHALL NOT re-encode images it has already
 optimised.
@@ -122,3 +112,32 @@ parallel. Empty SHALL mean 1 per 2 CPU cores, at least 1.
 #### Scenario: Automatic on 8 cores
 - **WHEN** the setting is empty and Jellyfin sees 8 cores
 - **THEN** 4 images are processed at the same time
+
+### Requirement: Update Jellyfin's image record
+After replacing an image, the system SHALL give the file a new last-modified
+time and SHALL update Jellyfin's stored image information with that time and
+the new width and height. When the format changes, the stored path SHALL also
+be updated. If the record cannot be updated after an in-place replace, the
+system SHALL log a warning and keep the optimised file.
+
+#### Scenario: After replacement
+- **WHEN** a 2000x3000 `folder.jpg` is replaced by a 1000x1500 JPEG
+- **THEN** Jellyfin lists it as 1000x1500 with a new date, and its image tag changes
+
+#### Scenario: Format change
+- **WHEN** `logo.png` is replaced by `logo.webp`
+- **THEN** Jellyfin's record points at `logo.webp` with the new date and size
+
+### Requirement: Correct records from earlier versions
+Once after updating, the system SHALL check every library image whose stored
+width and height are known. When the file is smaller than the stored size, it
+SHALL give the file a new last-modified time and update the stored date, width
+and height. Other images SHALL be left alone.
+
+#### Scenario: Image optimised by 0.3.0
+- **WHEN** Jellyfin lists a poster as 2000x3000 but the file is 872x1308
+- **THEN** after the update Jellyfin lists it as 872x1308 with a new date
+
+#### Scenario: Runs once
+- **WHEN** the correction has finished once
+- **THEN** it does not run again after a restart

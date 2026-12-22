@@ -47,16 +47,22 @@ internal sealed class FakeRecords : IArtworkRecordUpdater
 {
     public List<(ArtworkImage Image, string NewPath)> Updates { get; } = [];
 
+    public List<(ArtworkImage Image, int Width, int Height)> Records { get; } = [];
+
     public bool Throw { get; set; }
 
-    public void UpdatePath(ArtworkImage image, string newPath)
+    public void Update(ArtworkImage image, string? newPath, int width, int height)
     {
         if (Throw)
         {
             throw new System.InvalidOperationException("database locked");
         }
 
-        Updates.Add((image, newPath));
+        Records.Add((image, width, height));
+        if (newPath is not null)
+        {
+            Updates.Add((image, newPath));
+        }
     }
 }
 

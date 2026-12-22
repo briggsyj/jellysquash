@@ -124,7 +124,8 @@ public sealed class AutoOptimiseService : IHostedService, IDisposable
     {
         try
         {
-            if (e?.Item is null || !e.UpdateReason.HasFlag(ItemUpdateType.ImageUpdate) || !_config().AutoOptimise)
+            // Our own record updates after optimising would queue the item again.
+            if (SelfUpdate.Active || e?.Item is null || !e.UpdateReason.HasFlag(ItemUpdateType.ImageUpdate) || !_config().AutoOptimise)
             {
                 return;
             }

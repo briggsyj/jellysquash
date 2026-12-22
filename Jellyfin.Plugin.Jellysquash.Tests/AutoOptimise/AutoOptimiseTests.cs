@@ -61,7 +61,7 @@ public sealed class AutoOptimiseTests : IDisposable
     }
 
     [Fact]
-    public async Task New_poster_is_optimised_in_background_keeping_mtime()
+    public async Task New_poster_is_optimised_in_background_with_a_new_date()
     {
         var path = TestImages.Write(_dir.Path, "folder.jpg", TestImages.Jpeg(2000, 3000, noise: 8));
         var small = TestImages.Write(_dir.Path, "landscape.jpg", TestImages.Jpeg(1280, 720, quality: 70, noise: 4));
@@ -81,7 +81,7 @@ public sealed class AutoOptimiseTests : IDisposable
 
         await WaitFor(() => { using var c = SkiaSharp.SKCodec.Create(path); return c?.Info.Width == 1000; });
         await service.StopAsync(CancellationToken.None);
-        Assert.Equal(Modified, File.GetLastWriteTimeUtc(path));
+        Assert.True(File.GetLastWriteTimeUtc(path) > Modified, "a new date gives the image a new tag");
         Assert.Equal(smallBytes, File.ReadAllBytes(small));
 
         // Shown in Recent activity and counted in Saved so far.
@@ -113,6 +113,21 @@ public sealed class AutoOptimiseTests : IDisposable
         service.OnItemUpdated(_library, new ItemChangeEventArgs { Item = MovieWith(path), UpdateReason = ItemUpdateType.ImageUpdate });
 
         Assert.Equal(0, service.Queue.PendingCount);
+    }
+
+    [Fact]
+    public void Jellysquash_own_record_updates_are_not_queued()
+    {
+        var path = TestImages.Write(_dir.Path, "folder.jpg", TestImages.Jpeg(2000, 3000, noise: 8));
+        using var service = Service();
+
+        using (Jellyfin.Plugin.Jellysquash.Library.SelfUpdate.Begin())
+        {
+            service.OnItemUpdated(_library, new ItemChangeEventArgs { Item = MovieWith(path), UpdateReason = ItemUpdateType.ImageUpdate });
+        }
+
+        Assert.Equal(0, service.Queue.PendingCount);
+        Assert.False(Jellyfin.Plugin.Jellysquash.Library.SelfUpdate.Active);
     }
 
     [Fact]

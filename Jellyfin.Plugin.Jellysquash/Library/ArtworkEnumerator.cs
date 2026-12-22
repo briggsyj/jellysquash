@@ -46,6 +46,25 @@ public class ArtworkEnumerator
     public IEnumerable<ArtworkImage> Enumerate(Action? onItemDone, CancellationToken cancellationToken)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in Items(cancellationToken))
+        {
+            foreach (var image in ImagesOf(item, _chapterManager))
+            {
+                if (seen.Add(image.Path))
+                {
+                    yield return image;
+                }
+            }
+
+            onItemDone?.Invoke();
+        }
+    }
+
+    /// <summary>Lists library items, then people, in batches.</summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The items.</returns>
+    public IEnumerable<BaseItem> Items(CancellationToken cancellationToken)
+    {
         foreach (var query in new[] { ItemsQuery(), PeopleQuery() })
         {
             var start = 0;
@@ -57,15 +76,7 @@ public class ArtworkEnumerator
                 var items = _libraryManager.GetItemList(query);
                 foreach (var item in items)
                 {
-                    foreach (var image in ImagesOf(item, _chapterManager))
-                    {
-                        if (seen.Add(image.Path))
-                        {
-                            yield return image;
-                        }
-                    }
-
-                    onItemDone?.Invoke();
+                    yield return item;
                 }
 
                 if (items.Count < BatchSize)

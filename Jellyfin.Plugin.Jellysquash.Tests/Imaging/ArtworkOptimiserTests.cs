@@ -50,9 +50,35 @@ public sealed class ArtworkOptimiserTests : IDisposable
         Assert.True(TestImages.HasJpegMarker(bytes, 0xC0), "baseline SOF0 expected");
         Assert.False(TestImages.HasJpegMarker(bytes, 0xC2), "must not be progressive");
         Assert.False(TestImages.HasJpegMarker(bytes, 0xE1), "EXIF must be stripped");
-        Assert.Equal(Modified, File.GetLastWriteTimeUtc(path));
+        Assert.True(File.GetLastWriteTimeUtc(path) > Modified, "a new date gives the image a new tag");
         Assert.Empty(Directory.GetFiles(_dir.Path, "*" + PathRules.TempSuffix, SearchOption.AllDirectories));
         Assert.Empty(_records.Updates);
+    }
+
+    [Fact]
+    public void Jellyfin_gets_the_new_date_and_size_after_an_in_place_replace()
+    {
+        var path = TestImages.Write(_dir.Path, "poster.jpg", TestImages.Jpeg(2000, 3000, noise: 8));
+        var image = new ArtworkImage(path, ArtworkKind.PrimaryVideo, System.Guid.NewGuid(), "Film");
+
+        Assert.Equal(FileOutcome.Optimised, _optimiser.Optimise(image, CancellationToken.None).Outcome);
+
+        var record = Assert.Single(_records.Records);
+        Assert.Equal((image, 1000, 1500), record);
+        Assert.Empty(_records.Updates);
+    }
+
+    [Fact]
+    public void A_failed_record_update_after_an_in_place_replace_is_only_logged()
+    {
+        var path = TestImages.Write(_dir.Path, "poster.jpg", TestImages.Jpeg(2000, 3000, noise: 8));
+        _records.Throw = true;
+
+        var result = _optimiser.Optimise(new ArtworkImage(path, ArtworkKind.PrimaryVideo, System.Guid.NewGuid(), "Film"), CancellationToken.None);
+
+        Assert.Equal(FileOutcome.Optimised, result.Outcome);
+        using var codec = TestImages.Open(path);
+        Assert.Equal(1000, codec.Info.Width);
     }
 
     [Fact]

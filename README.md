@@ -64,6 +64,9 @@ Every image goes through the same three steps:
 The original is only replaced when the new file is smaller. An image already within its
 limits, in its format and under its size is left alone.
 
+A replaced image gets a new date, and Jellyfin's record of it gets that date and the new size.
+Its address changes, so browsers, apps and caching proxies fetch the smaller file once.
+
 ## Scan, optimise and download again
 
 Everything runs from **Dashboard → Plugins → Jellysquash → Overview**, with progress and a
@@ -123,6 +126,12 @@ folder are never touched. Chapter images keep their format.
 **Advanced:** "Never shrink below (%)" (75) and "Replace only if smaller by (%)" (10).
 
 Each run logs one summary line in the Jellyfin log; per-file results are logged at debug level.
+
+## Upgrading to 0.3.2
+
+Earlier versions kept the original date, so Jellyfin still listed the original size and
+clients kept the larger copy. Once after updating, Jellysquash gives those images their real
+size and a new date. Clients then download each one again, once.
 
 ## Upgrading from 0.2
 
