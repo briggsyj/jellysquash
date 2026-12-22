@@ -1,4 +1,4 @@
-<p align="center"><img src="images/logo.png" alt="Jellysquash logo: a squashed orange jellyfish" width="200"></p>
+<p align="center"><img src="images/logo.png" alt="Jellysquash logo: an orange jellyfish" width="200"></p>
 
 # Jellysquash
 
@@ -8,92 +8,118 @@
 [![Jellyfin 12.4](https://img.shields.io/badge/Jellyfin-12.4-555)](https://jellyfin.org)
 [![Licence: MIT](https://img.shields.io/github/license/briggsyj/jellysquash)](LICENSE)
 
-A [Jellyfin](https://jellyfin.org) server plugin that shrinks oversized artwork so pages
-with many images (library grids, home rows, episode lists) load fast.
+A [Jellyfin](https://jellyfin.org) plugin that makes artwork smaller so pages load faster.
 
-Jellyfin resizes artwork on demand, and reads each original in small chunks. When artwork
-lives on a network share, every chunk is a round trip, so a 1 MB poster can take over two
-seconds the first time each size is requested. Jellysquash caps artwork at sensible sizes
-and re-compresses it: fewer bytes, fewer round trips, faster pages.
-([Background and measurements](docs/handoff.md).)
-
-## Features
-
-- **Scan artwork:** lists images over the limits, their size now and the estimated
-  saving. Changes nothing.
-- **Optimise artwork:** resizes and re-compresses every image over the limits.
-- **Optimise new artwork automatically:** as soon as Jellyfin downloads or saves artwork.
-- **Safe:** files are only replaced when the result is smaller, written to a temporary file
-  first and renamed into place, and keep their name, format and modified time. Images are
-  never enlarged or cropped. Re-running does nothing to images already optimised.
-- **Gentle:** at most 2 images at a time; cancel any time from the dashboard.
-
-## Default limits
-
-| Artwork | Max size | Quality |
-|---|---|---|
-| Posters (portrait) | 1000 × 1500 | 85 |
-| Episode stills, thumbs (wide) | 1280 × 720 | 85 |
-| Person photos | 800 × 1200 | 85 |
-| Square (album, disc art) | 1000 × 1000 | 85 |
-| Logos, clear art | 800 wide | lossless PNG |
-| Backdrops | 3840 × 2160 | 80, and in-limit backdrops only if it saves over 20% |
-| Banners | 1000 wide | 85 |
-
-Primary and similar images are sorted by shape: portrait (height/width > 1.2),
-square (0.8 to 1.2) or wide (< 0.8). Every value can be changed on the settings page.
-JPEG output is baseline with 4:2:0 chroma and no metadata. PNG and WebP stay PNG and WebP.
-Chapter images and user profile pictures are never touched, nor anything in a
-Synology `#recycle` folder.
+Big artwork makes library grids, home rows and episode lists slow, most of all when it sits
+on a network share. Jellysquash resizes posters, backdrops, logos and other artwork to
+sensible sizes and saves them compactly. ([Background and measurements](docs/handoff.md).)
 
 ## Install
 
-Requires Jellyfin **12.4** or later.
+Needs Jellyfin **12.4** or later.
 
-1. In Jellyfin, go to **Dashboard → Plugins → Repositories** and add:
-   - Name: `Jellysquash`
-   - URL: `https://briggsyj.github.io/jellysquash/manifest.json`
-2. Go to **Catalogue**, find **Jellysquash**, install it.
+1. Go to **Dashboard → Plugins → Repositories → +** and add
+   `https://briggsyj.github.io/jellysquash/manifest.json` (any name).
+2. Go to **Catalogue**, open **Jellysquash** and install it.
 3. Restart Jellyfin.
+
+That's it. New artwork is now optimised as Jellyfin saves it, and a first scan runs on its
+own to show how much existing artwork can be saved.
+
+To optimise existing artwork, run **Dashboard → Scheduled tasks → Optimise artwork**.
+Back up your artwork first if you want to be able to go back.
 
 <details>
 <summary>Manual install</summary>
 
 Download `jellysquash_<version>.zip` from the
 [latest release](https://github.com/briggsyj/jellysquash/releases/latest), unzip it into
-`plugins/Jellysquash_<version>/` inside Jellyfin's **data** folder, and restart Jellyfin.
-That is `/config/plugins/` in the official Docker image and `/var/lib/jellyfin/plugins/`
-for Linux packages.
+`plugins/Jellysquash_<version>/` in Jellyfin's data folder (`/config/plugins/` in the
+official Docker image, `/var/lib/jellyfin/plugins/` for Linux packages) and restart.
 </details>
 
-## First run
+## Output formats
 
-1. Back up your artwork, or try a copy of a few library folders first.
-2. **Dashboard → Scheduled Tasks → Jellysquash → Scan artwork → Run.** The report appears
-   on the plugin's settings page (**Dashboard → Plugins → Jellysquash**) and in the server log.
-3. Adjust limits if needed, then run **Optimise artwork**.
-4. New artwork is optimised automatically (switch this off on the settings page).
+- **JPEG stays JPEG.** Photos and other non-transparent artwork are saved as JPEG
+  (baseline, no metadata).
+- **PNG becomes WebP.** Logos, clear art and disc art are saved as lossless WebP by default,
+  so transparency is kept. You can pick PNG instead.
+- **Transparent images are never saved as JPEG.** A transparent image in a JPEG row is saved
+  as WebP.
 
-> **Note:** automatic optimisation is on from the moment the plugin is installed. Any
-> artwork Jellyfin adds or replaces after that, including during the next library scan, is
-> optimised straight away. Turn it off on the settings page first if you want to review a
-> scan before anything changes.
+When the format changes, the file is renamed (for example `logo.png` → `logo.webp`) and
+Jellyfin is updated to use the new file before the old one is deleted. Every row's format
+can be changed on the settings page.
 
-Per-image results are logged at debug level; each run logs one summary line at info level:
-`checked / resized / skipped / failed, MB before -> after`.
+## How it works
 
-### Good to know
+Every image goes through the same three steps:
 
-- Jellyfin keeps the old width and height it recorded for each image (modified times are
-  preserved so image caches stay valid). Shapes don't change, so layouts are unaffected.
-  **Refresh metadata** on an item updates them if you ever need it.
-- Already-cached resized copies stay in Jellyfin's image cache until it is cleared.
+1. **Resize.** The image is resized to fit its max width and height. Its shape is kept and it
+   is never enlarged.
+2. **Compress.** It is saved in its row's format and quality (70 by default).
+3. **Shrink further.** If the file is still over its "Shrink if over" size, it is resized
+   smaller, up to 3 times, but never below 75% of its max size. Quality is never lowered.
+
+The original is only replaced when the new file is smaller. An image already within its
+limits, in its format and under its size is left alone.
+
+## Tasks
+
+Both are under **Dashboard → Scheduled tasks → Jellysquash**.
+
+- **Scan artwork:** lists artwork over the limits and the space it would save. Changes
+  nothing. Runs weekly on Sunday at 02:00 and stops after 4 hours.
+- **Optimise artwork:** finds and fixes artwork over the limits in one pass. No scan needed
+  first. Has no schedule; run it when you like.
+
+Both skip files that have not changed since they were last checked, so later runs are quick.
+Changing a setting makes the next run check the affected artwork again.
+
+## Settings
+
+**Dashboard → Plugins → Jellysquash** shows the last scan, images that need attention (with
+a link to the item so you can pick a different image), space saved so far and recent
+activity. Below that:
+
+- **Optimise new artwork automatically** (on). Covers images from metadata downloads, images
+  picked under **Edit images**, and uploads.
+- **Images processed at the same time.** Empty means 1 image per 2 CPU cores.
+- **Artwork limits**, one row per Jellyfin image type. An empty width or height follows the
+  image's shape.
+
+| Artwork | Format | Max size | Shrink if over |
+|---|---|---|---|
+| Primary · Movies, series | JPEG | 1000 × 1500 | 200 KB |
+| Primary · Episodes | JPEG | 1280 × 720 | 150 KB |
+| Primary · People | JPEG | 600 × 900 | 80 KB |
+| Primary · Music | JPEG | 1000 × 1000 | 200 KB |
+| Art | WebP | 800 wide | 150 KB |
+| Backdrop | JPEG | 2560 × 1440 | 500 KB |
+| Banner | JPEG | 1000 wide | 150 KB |
+| Logo | WebP | 800 wide | 150 KB |
+| Thumb | JPEG | 1280 × 720 | 150 KB |
+| Disc | WebP | 800 × 800 | 250 KB |
+| Box, BoxRear | JPEG | 1000 wide | 300 KB |
+| Screenshot, Menu | JPEG | 1280 wide | 200 KB |
+| Chapter | JPEG | 640 wide | 150 KB |
+
+Quality is 70 for every row. User profile pictures and anything in a `#recycle` folder are
+never touched. Chapter images keep their format.
+
+**Advanced:** "Never shrink below (%)" (75) and "Replace only if smaller by (%)" (10).
+
+Each run logs one summary line in the Jellyfin log; per-file results are logged at debug level.
+
+## Upgrading from 0.1
+
+Settings from 0.1 are not carried over: 0.2 starts with the defaults above.
 
 ## Uninstall
 
 **Dashboard → Plugins → Jellysquash → Uninstall**, then restart. Optimised images stay
-optimised; restore originals from a backup or snapshot, or re-download them with
-**Refresh metadata → Replace existing images**.
+optimised; restore originals from a backup, or re-download them with **Refresh metadata →
+Replace existing images**.
 
 ## Build from source
 

@@ -6,11 +6,11 @@ targetAbi: 12.4.0.0
 framework: net10.0
 owner: briggsyj
 category: General
-description: Shrinks oversized artwork so image-heavy pages load fast.
+description: Makes artwork smaller so pages load faster.
 overview: >-
-  Resizes and re-compresses oversized posters, backdrops, logos and other
-  artwork, with per-type limits. Scan first, optimise on demand, and optimise
-  new artwork automatically as Jellyfin downloads it.
+  Resizes posters, backdrops, logos and other artwork to sensible sizes, with
+  one row of settings per image type. JPEG stays JPEG, PNG becomes WebP.
+  New artwork is optimised automatically.
 imageUrl: https://raw.githubusercontent.com/briggsyj/jellysquash/main/images/logo.png
 artifacts:
   - Jellyfin.Plugin.Jellysquash.dll
