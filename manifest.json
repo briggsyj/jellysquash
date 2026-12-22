@@ -6,8 +6,16 @@
     "overview": "Resizes posters, backdrops, logos and other artwork to sensible sizes, with one row of settings per image type. JPEG stays JPEG, PNG becomes WebP. New artwork is optimised automatically.",
     "owner": "briggsyj",
     "category": "General",
-    "imageUrl": "https://raw.githubusercontent.com/briggsyj/jellysquash/main/images/logo.png",
+    "imageUrl": "https://raw.githubusercontent.com/briggsyj/jellysquash/main/images/card.jpg",
     "versions": [
+      {
+        "version": "0.3.0.0",
+        "changelog": "## What's Changed\r\n* Release when a GitHub Release is published by @briggsyj in https://github.com/briggsyj/jellysquash/pull/5\r\n* Add a wide image for the Jellyfin plugin card by @briggsyj in https://github.com/briggsyj/jellysquash/pull/6\r\n* Fix stale settings page after updates and the Last scan date by @briggsyj in https://github.com/briggsyj/jellysquash/pull/7\r\n* Presets, tabbed page, page-only runs and download again by @briggsyj in https://github.com/briggsyj/jellysquash/pull/8\r\n\r\n\r\n**Full Changelog**: https://github.com/briggsyj/jellysquash/compare/v0.2.0...v0.3.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/briggsyj/jellysquash/releases/download/v0.3.0/jellysquash_0.3.0.0.zip",
+        "checksum": "e08a275ef55f6425c134c24c29c83b93",
+        "timestamp": "2026-12-22T06:57:02Z"
+      },
       {
         "version": "0.2.0.0",
         "changelog": "- Release from VERSION: merging a version change creates the tag and publishes 0.2.0\n- Use the cream divider in the logo\n- Add a thin divider between the logo's halves\n- OpenSpec: purpose for artwork-reporting\n- OpenSpec: archive simplify-artwork-settings\n- OpenSpec: record implementation notes\n- Simpler readme: install steps, output formats, tasks and settings\n- New settings page: last scan, needs attention, saved so far, recent activity\n- One settings row per image type, JPEG stays JPEG, PNG becomes WebP, shrink if over a size (0.1 settings are reset)\n- Sharpen the logo's low-res half\n- Make the logo's low-res half lower resolution and slightly sharper\n- Soften the low-res half of the logo\n- OpenSpec: archive add-artwork-optimiser, propose simplify-artwork-settings\n- Redesign logo: half high-res, half low-res jellyfish",
