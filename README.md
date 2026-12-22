@@ -78,11 +78,15 @@ Cancel button there. Nothing is listed under Scheduled tasks and nothing runs on
   with the scan's numbers. This can't be undone. If the limits changed since the last scan,
   it asks you to scan first.
 - **Download again:** after you move to larger limits, Jellysquash scans the library and
-  offers to download artwork it shrank below them again from the metadata providers. Text
-  metadata is not changed. Only artwork in Jellyfin's metadata folder is downloaded again;
-  artwork stored next to your media files is left alone. Jellyfin doesn't record where an
-  image came from, so artwork you picked or uploaded yourself may be replaced with the
-  provider's first choice. Artwork shrunk before 0.3 has no record of its original size, so
+  offers to download artwork it shrank below them again. Text metadata is not changed. Only
+  artwork in Jellyfin's metadata folder is downloaded again; artwork stored next to your media
+  files is left alone.
+  - **The exact original** is downloaded when Jellysquash knows its address. From 0.4,
+    Jellysquash notes the address of every image Jellyfin downloads and saves it for that
+    file in `jellysquash-sources.json` in the plugin's data folder (next to its other
+    records, under Jellyfin's `plugins` folder).
+  - **Otherwise the metadata providers are asked**, which may give a different image. This
+    covers artwork from before 0.4, artwork whose address no longer works, and uploads. Artwork shrunk before 0.3 has no record of its original size, so
   images sitting exactly at an old limit are counted as an estimate.
 
 Runs skip files that have not changed since they were last checked, so later runs are quick.
@@ -91,10 +95,11 @@ Runs skip files that have not changed since they were last checked, so later run
 
 **Configuration** tab:
 
-- **Preset:** Mobile, 1080p, 1440p or 4K sets every row's size, quality and "Shrink if over".
+- **Preset:** Low-end, Mobile, 1080p, 1440p or 4K sets every row's size, quality and "Shrink if over".
   **4K is the default**, because it removes the least detail. Sizes allow for apps that show
   artwork large, such as Kodi. Change any value and the preset shows **Custom**. Picking a
-  preset or resetting asks first when you have custom values.
+  preset or resetting asks first when you have custom values. **Low-end** is for old, slow
+  devices: much smaller images at quality 60.
 - **Artwork limits**, one row per Jellyfin image type. An empty width or height follows the
   image's shape. Saving lower limits asks whether to optimise the library now or only use
   them for new artwork.
@@ -102,23 +107,23 @@ Runs skip files that have not changed since they were last checked, so later run
   under **Edit images** and uploads.
 - **Images at once.** Empty means 1 image per 2 CPU cores.
 
-Preset values (width and "Shrink if over"; quality 70 for all):
+Preset values (width and "Shrink if over"; quality 60 for Low-end, 70 for the rest):
 
-| Artwork | Mobile | 1080p | 1440p | 4K (default) |
-|---|---|---|---|---|
-| Primary · Movies, series | 600 · 100 KB | 800 · 150 KB | 1000 · 200 KB | 1400 · 390 KB |
-| Primary · Episodes | 960 · 100 KB | 1280 · 150 KB | 1280 · 150 KB | 1920 · 340 KB |
-| Primary · People | 400 · 50 KB | 500 · 60 KB | 600 · 80 KB | 800 · 140 KB |
-| Primary · Music | 600 · 100 KB | 800 · 150 KB | 1000 · 200 KB | 1400 · 390 KB |
-| Art (WebP) | 500 · 80 KB | 600 · 100 KB | 800 · 150 KB | 1000 · 230 KB |
-| Backdrop | 1280 · 200 KB | 1920 · 350 KB | 2560 · 500 KB | 3840 · 1100 KB |
-| Banner | 760 · 80 KB | 1000 · 150 KB | 1000 · 150 KB | 1500 · 340 KB |
-| Logo (WebP) | 500 · 80 KB | 600 · 100 KB | 800 · 150 KB | 1200 · 340 KB |
-| Thumb | 960 · 100 KB | 1280 · 150 KB | 1280 · 150 KB | 1920 · 340 KB |
-| Disc (WebP) | 500 · 120 KB | 600 · 180 KB | 800 · 250 KB | 1000 · 390 KB |
-| Box, BoxRear | 600 · 150 KB | 800 · 220 KB | 1000 · 300 KB | 1400 · 590 KB |
-| Screenshot, Menu | 960 · 120 KB | 1280 · 200 KB | 1280 · 200 KB | 1920 · 450 KB |
-| Chapter | 480 · 80 KB | 640 · 150 KB | 640 · 150 KB | 960 · 280 KB |
+| Artwork | Low-end | Mobile | 1080p | 1440p | 4K (default) |
+|---|---|---|---|---|---|
+| Primary · Movies, series | 240 · 20 KB | 600 · 100 KB | 800 · 150 KB | 1000 · 200 KB | 1400 · 390 KB |
+| Primary · Episodes | 480 · 35 KB | 960 · 100 KB | 1280 · 150 KB | 1280 · 150 KB | 1920 · 340 KB |
+| Primary · People | 200 · 15 KB | 400 · 50 KB | 500 · 60 KB | 600 · 80 KB | 800 · 140 KB |
+| Primary · Music | 300 · 30 KB | 600 · 100 KB | 800 · 150 KB | 1000 · 200 KB | 1400 · 390 KB |
+| Art (WebP) | 300 · 30 KB | 500 · 80 KB | 600 · 100 KB | 800 · 150 KB | 1000 · 230 KB |
+| Backdrop | 720 · 55 KB | 1280 · 200 KB | 1920 · 350 KB | 2560 · 500 KB | 3840 · 1100 KB |
+| Banner | 400 · 35 KB | 760 · 80 KB | 1000 · 150 KB | 1000 · 150 KB | 1500 · 340 KB |
+| Logo (WebP) | 300 · 35 KB | 500 · 80 KB | 600 · 100 KB | 800 · 150 KB | 1200 · 340 KB |
+| Thumb | 480 · 35 KB | 960 · 100 KB | 1280 · 150 KB | 1280 · 150 KB | 1920 · 340 KB |
+| Disc (WebP) | 300 · 35 KB | 500 · 120 KB | 600 · 180 KB | 800 · 250 KB | 1000 · 390 KB |
+| Box, BoxRear | 240 · 25 KB | 600 · 150 KB | 800 · 220 KB | 1000 · 300 KB | 1400 · 590 KB |
+| Screenshot, Menu | 480 · 40 KB | 960 · 120 KB | 1280 · 200 KB | 1280 · 200 KB | 1920 · 450 KB |
+| Chapter | 320 · 25 KB | 480 · 80 KB | 640 · 150 KB | 640 · 150 KB | 960 · 280 KB |
 
 JPEG is used unless a row says otherwise. User profile pictures and anything in a `#recycle`
 folder are never touched. Chapter images keep their format.

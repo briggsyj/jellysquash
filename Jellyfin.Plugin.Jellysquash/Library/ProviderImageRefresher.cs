@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.IO;
@@ -37,5 +38,12 @@ public class ProviderImageRefresher : IImageRefresher
             IsAutomated = false,
         };
         return _providerManager.RefreshSingleItem(item, options, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task SaveFromUrlAsync(BaseItem item, ImageType type, int? index, string url, CancellationToken cancellationToken)
+    {
+        await _providerManager.SaveImage(item, url, type, index, cancellationToken).ConfigureAwait(false);
+        await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
     }
 }

@@ -21,6 +21,9 @@ public sealed record RedownloadReport
     /// <summary>Gets the number kept because the provider had nothing new.</summary>
     public int Kept { get; init; }
 
+    /// <summary>Gets how many of the replaced images came from the address the original was downloaded from.</summary>
+    public int Exact { get; init; }
+
     /// <summary>Gets the number that failed.</summary>
     public int Failed { get; init; }
 }

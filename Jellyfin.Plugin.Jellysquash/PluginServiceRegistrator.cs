@@ -5,11 +5,13 @@ using Jellyfin.Plugin.Jellysquash.Configuration;
 using Jellyfin.Plugin.Jellysquash.Imaging;
 using Jellyfin.Plugin.Jellysquash.Library;
 using Jellyfin.Plugin.Jellysquash.Reporting;
+using Jellyfin.Plugin.Jellysquash.Sources;
 using Jellyfin.Plugin.Jellysquash.Tasks;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
 
 namespace Jellyfin.Plugin.Jellysquash;
 
@@ -32,8 +34,11 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton(sp => new ScanReportStore(DataFolder(sp)));
         serviceCollection.AddSingleton(sp => new CheckedFiles(DataFolder(sp)));
         serviceCollection.AddSingleton(sp => new ActivityStore(DataFolder(sp)));
-        serviceCollection.AddSingleton(sp => new ShrunkFiles(DataFolder(sp)));
+        serviceCollection.AddSingleton(sp => new ArtworkSources(DataFolder(sp)));
+        serviceCollection.AddSingleton(sp => new ShrunkFiles(DataFolder(sp), sp.GetRequiredService<ArtworkSources>()));
         serviceCollection.AddSingleton(sp => new RedownloadReportStore(DataFolder(sp)));
+        serviceCollection.AddSingleton<RecentDownloads>();
+        serviceCollection.AddSingleton<IHttpMessageHandlerBuilderFilter, DownloadWatcherFilter>();
         serviceCollection.AddHostedService<AutoOptimiseService>();
         serviceCollection.AddHostedService<StartupScan>();
     }

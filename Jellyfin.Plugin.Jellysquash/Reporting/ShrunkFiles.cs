@@ -5,6 +5,7 @@ using System.Linq;
 using Jellyfin.Plugin.Jellysquash.Configuration;
 using Jellyfin.Plugin.Jellysquash.Imaging;
 using Jellyfin.Plugin.Jellysquash.Rules;
+using Jellyfin.Plugin.Jellysquash.Sources;
 
 namespace Jellyfin.Plugin.Jellysquash.Reporting;
 
@@ -46,10 +47,15 @@ public class ShrunkFiles
     /// Initializes a new instance of the <see cref="ShrunkFiles"/> class.
     /// </summary>
     /// <param name="folder">Returns the folder to keep the records in.</param>
-    public ShrunkFiles(Func<string> folder)
+    /// <param name="sources">Where originals came from; recorded alongside.</param>
+    public ShrunkFiles(Func<string> folder, ArtworkSources? sources = null)
     {
         _folder = folder;
+        Sources = sources ?? new ArtworkSources(folder);
     }
+
+    /// <summary>Gets where originals came from.</summary>
+    public ArtworkSources Sources { get; }
 
     private string FilePath => Path.Combine(_folder(), FileName);
 
@@ -74,6 +80,7 @@ public class ShrunkFiles
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(rule);
+        Sources.Record(result);
         if (result.Kind == ArtworkKind.Chapter || result.Image.ItemId == Guid.Empty || result.Width <= 0 || result.Height <= 0)
         {
             // Chapter images come from the video, not from a provider: nothing to download.
@@ -137,6 +144,7 @@ public class ShrunkFiles
     /// <param name="path">File path.</param>
     public void Forget(string path)
     {
+        Sources.Forget(path);
         lock (_lock)
         {
             _dirty |= Entries.Remove(path);
@@ -171,6 +179,7 @@ public class ShrunkFiles
     /// <summary>Writes changes to disk.</summary>
     public void Flush()
     {
+        Sources.Flush();
         Dictionary<string, ShrunkEntry> copy;
         lock (_lock)
         {

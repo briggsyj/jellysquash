@@ -101,7 +101,7 @@ public sealed class ReportApiTests : IDisposable
         var logo = info.Rows.Single(r => r.Kind == ArtworkKind.Logo);
         Assert.Equal([OutputFormat.Webp, OutputFormat.Png], logo.Formats);
         Assert.Equal((1200, 0, 340), (logo.Defaults.MaxWidth, logo.Defaults.MaxHeight, logo.Defaults.ShrinkOverKb));
-        Assert.Equal(["Mobile", "1080p", "1440p", "4K"], info.Presets.Select(p => p.Name));
+        Assert.Equal(["Low-end", "Mobile", "1080p", "1440p", "4K"], info.Presets.Select(p => p.Name));
         Assert.Equal("4K", info.DefaultPreset);
         var json = JsonSerializer.Serialize(info, JsonFile.Options);
         Assert.Contains("\"Webp\"", json, StringComparison.Ordinal);

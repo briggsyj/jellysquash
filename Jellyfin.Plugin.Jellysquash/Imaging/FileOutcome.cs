@@ -65,6 +65,9 @@ public sealed record FileResult(
     /// <summary>Gets the new path when the format changed, otherwise <c>null</c>.</summary>
     public string? NewPath { get; init; }
 
+    /// <summary>Gets the web address Jellyfin downloaded the original from, when known.</summary>
+    public string? SourceUrl { get; init; }
+
     /// <summary>Gets the output format, when known.</summary>
     public OutputFormat? NewFormat { get; init; }
 
