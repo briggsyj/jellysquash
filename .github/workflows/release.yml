@@ -1,8 +1,14 @@
 name: Release
 
+# A release happens when VERSION changes on main: this workflow creates the tag
+# vX.Y.Z itself, then builds, publishes the release and updates the manifest.
+# Pushing a tag vX.Y.Z by hand still works too.
 on:
   push:
+    branches: [main]
+    paths: [VERSION]
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,11 +18,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  plan:
+    name: Decide whether to release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      release: ${{ steps.plan.outputs.release }}
+      create_tag: ${{ steps.plan.outputs.create_tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag from VERSION or the pushed tag
+        id: plan
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "create_tag=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tag="v$(tr -d '[:space:]' < VERSION)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "create_tag=true" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "$tag already exists: nothing to release"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
   release:
     name: Build, release and update manifest
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ needs.plan.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
@@ -39,6 +75,13 @@ jobs:
           dotnet build -c Release -p:Version="${{ steps.version.outputs.version }}"
           dotnet test -c Release --no-build
           python3 -m unittest discover -s scripts/tests
+
+      - name: Create tag
+        # A tag pushed with the workflow token starts no other workflow, so this run does the rest.
+        if: needs.plan.outputs.create_tag == 'true'
+        run: |
+          git tag "$TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
 
       - name: Publish
         run: dotnet publish Jellyfin.Plugin.Jellysquash -c Release -p:Version="${{ steps.version.outputs.version }}" -o artifacts/publish

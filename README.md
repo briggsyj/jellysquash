@@ -150,9 +150,13 @@ change there for anything bigger than a fix. CI must pass (`dotnet test` and
 
 ### Releasing (maintainers)
 
-1. Push a tag `vX.Y.Z` on `main`. The release workflow builds the plugin, publishes a GitHub
-   Release with the zip and its MD5, and adds the version to `manifest.json` on `gh-pages`.
-2. First release only: **Settings → Pages → Deploy from a branch → `gh-pages` / root.**
+1. Change the number in [`VERSION`](VERSION) (for example `0.2.0` to `0.3.0`) in a pull request.
+2. Merge it. The release workflow creates the tag `vX.Y.Z`, builds the plugin, publishes a
+   GitHub Release with the zip and its MD5, and adds the version to `manifest.json` on
+   `gh-pages`. Merges that don't change `VERSION` release nothing.
+
+The changelog is the commit subjects since the previous tag. Pushing a tag `vX.Y.Z` by hand
+also still releases.
 
 ## Licence
 
