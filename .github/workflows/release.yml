@@ -1,13 +1,12 @@
-name: Release
+name: Release Plugin
 
-# A release happens when VERSION changes on main: this workflow creates the tag
-# vX.Y.Z itself, then builds, publishes the release and updates the manifest.
-# Pushing a tag vX.Y.Z by hand still works too.
+# A release starts when a GitHub Release is published (UI or Releases API), which
+# creates its tag on GitHub's side. This workflow builds the zip, attaches the zip,
+# its .md5sum and meta.json to the release and, for non-pre-releases, adds the
+# version to manifest.json on gh-pages. Run it by hand to build only.
 on:
-  push:
-    branches: [main]
-    paths: [VERSION]
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -18,41 +17,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  plan:
-    name: Decide whether to release
-    runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.plan.outputs.tag }}
-      release: ${{ steps.plan.outputs.release }}
-      create_tag: ${{ steps.plan.outputs.create_tag }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Tag from VERSION or the pushed tag
-        id: plan
-        run: |
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
-            echo "release=true" >> "$GITHUB_OUTPUT"
-            echo "create_tag=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          tag="v$(tr -d '[:space:]' < VERSION)"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "create_tag=true" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
-            echo "$tag already exists: nothing to release"
-            echo "release=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "release=true" >> "$GITHUB_OUTPUT"
-          fi
-
   release:
-    name: Build, release and update manifest
-    needs: plan
-    if: needs.plan.outputs.release == 'true'
+    name: Build, attach and update manifest
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ needs.plan.outputs.tag }}
+      TAG: ${{ github.event.release.tag_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
@@ -61,9 +30,10 @@ jobs:
 
       - name: Version from tag
         id: version
-        # Fails for anything but vX.Y.Z, before anything is built or published.
+        # Strips a leading v and any -rc.N; fails for anything else before anything is built.
         run: |
-          version=$(python3 -c 'import sys; sys.path.insert(0, "scripts"); from plugin_meta import version_from_tag; print(version_from_tag(sys.argv[1]))' "$TAG")
+          tag="${TAG:-v0.0.0}"
+          version=$(python3 -c 'import sys; sys.path.insert(0, "scripts"); from plugin_meta import version_from_tag; print(version_from_tag(sys.argv[1]))' "$tag")
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-dotnet@v6
@@ -76,23 +46,26 @@ jobs:
           dotnet test -c Release --no-build
           python3 -m unittest discover -s scripts/tests
 
-      - name: Create tag
-        # A tag pushed with the workflow token starts no other workflow, so this run does the rest.
-        if: needs.plan.outputs.create_tag == 'true'
-        run: |
-          git tag "$TAG" "$GITHUB_SHA"
-          git push origin "refs/tags/$TAG"
-
       - name: Publish
         run: dotnet publish Jellyfin.Plugin.Jellysquash -c Release -p:Version="${{ steps.version.outputs.version }}" -o artifacts/publish
 
       - name: Changelog
+        # The release notes, or the commit subjects since the previous tag when they are empty.
+        env:
+          NOTES: ${{ github.event.release.body }}
         run: |
-          previous=$(git describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true)
-          if [ -n "$previous" ]; then
-            git log --no-merges --pretty='- %s' "$previous..$TAG" > artifacts/changelog.md
+          mkdir -p artifacts
+          if [ -n "$(echo "$NOTES" | tr -d '[:space:]')" ]; then
+            printf '%s\n' "$NOTES" > artifacts/changelog.md
+          elif [ -n "$TAG" ]; then
+            previous=$(git describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true)
+            if [ -n "$previous" ]; then
+              git log --no-merges --pretty='- %s' "$previous..$TAG" > artifacts/changelog.md
+            else
+              echo "- First release" > artifacts/changelog.md
+            fi
           else
-            echo "- First release" > artifacts/changelog.md
+            echo "- Test build" > artifacts/changelog.md
           fi
           cat artifacts/changelog.md
 
@@ -105,25 +78,28 @@ jobs:
             --out artifacts/dist \
             --changelog "$(cat artifacts/changelog.md)" | tee artifacts/package.txt
           grep -E '^(zip|md5)=' artifacts/package.txt >> "$GITHUB_OUTPUT"
+          zip="$(grep '^zip=' artifacts/package.txt | cut -d= -f2-)"
+          md5="$(grep '^md5=' artifacts/package.txt | cut -d= -f2-)"
+          echo "$md5  $(basename "$zip")" > "$zip.md5sum"
+          unzip -p "$zip" meta.json > "${zip%.zip}.meta.json"
+          ls -l artifacts/dist
 
-      - name: GitHub release
+      - name: Build only
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: jellysquash-test-build
+          path: artifacts/dist
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
         run: |
           zip="${{ steps.package.outputs.zip }}"
-          {
-            cat artifacts/changelog.md
-            echo
-            echo "**Install:** add \`https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/manifest.json\` under Dashboard > Plugins > Repositories."
-            echo
-            echo "MD5 \`${{ steps.package.outputs.md5 }}\`"
-          } > artifacts/notes.md
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$zip" --clobber
-            gh release edit "$TAG" --notes-file artifacts/notes.md
-          else
-            gh release create "$TAG" "$zip" --title "Jellysquash $TAG" --notes-file artifacts/notes.md --verify-tag
-          fi
+          gh release upload "$TAG" "$zip" "$zip.md5sum" "${zip%.zip}.meta.json" --clobber
 
       - name: Update manifest on gh-pages
+        # Pre-releases get their zip on the release but never reach the catalogue.
+        if: github.event_name == 'release' && !github.event.release.prerelease
         run: |
           if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
             git fetch origin gh-pages

@@ -22,12 +22,6 @@ MD5_A = "0123456789abcdef0123456789abcdef"
 MD5_B = "fedcba9876543210fedcba9876543210"
 
 
-class VersionFileTests(unittest.TestCase):
-    def test_version_file_is_a_release_version(self):
-        version = (ROOT / "VERSION").read_text().strip()
-        self.assertEqual(version_from_tag("v" + version), version + ".0")
-
-
 class PluginMetaTests(unittest.TestCase):
     def test_reads_repo_build_yaml(self):
         meta = read_build_yaml(BUILD_YAML)
@@ -43,7 +37,11 @@ class PluginMetaTests(unittest.TestCase):
 
     def test_version_from_tag(self):
         self.assertEqual(version_from_tag("v1.2.3"), "1.2.3.0")
-        for bad in ("1.2.3", "v1.2", "v1.2.3-rc1", "vx.y.z", "release"):
+        self.assertEqual(version_from_tag("1.2.3"), "1.2.3.0")
+        self.assertEqual(version_from_tag("0.3.0.0"), "0.3.0.0")
+        self.assertEqual(version_from_tag("v0.3.0-rc.2"), "0.3.0.0")
+        self.assertEqual(version_from_tag("0.3.0.1-rc.1"), "0.3.0.1")
+        for bad in ("v1.2", "v1.2.3-rc1", "1.2.3.4.5", "vx.y.z", "release"):
             with self.assertRaises(ValueError):
                 version_from_tag(bad)
 
