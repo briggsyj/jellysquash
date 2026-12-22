@@ -24,7 +24,7 @@ public sealed class AutoOptimiseTests : IDisposable
 {
     private static readonly DateTime Modified = new(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
     private readonly TempDir _dir = new();
-    private readonly PluginConfiguration _config = new();
+    private readonly PluginConfiguration _config = TestConfig.WithPreset();
     private readonly ILibraryManager _library = Substitute.For<ILibraryManager>();
     private readonly ActivityStore _activity;
 
@@ -40,6 +40,7 @@ public sealed class AutoOptimiseTests : IDisposable
         new ArtworkOptimiser(() => _config, new FakeRecords(), NullLogger<ArtworkOptimiser>.Instance),
         new CheckedFiles(() => Path.Combine(_dir.Path, "data")),
         _activity,
+        new ShrunkFiles(() => Path.Combine(_dir.Path, "data")),
         () => _config,
         NullLogger<AutoOptimiseService>.Instance);
 

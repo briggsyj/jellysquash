@@ -27,9 +27,13 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ArtworkOptimiser>();
         serviceCollection.AddSingleton<ArtworkEnumerator>();
         serviceCollection.AddSingleton<ArtworkRunner>();
+        serviceCollection.AddSingleton<IImageRefresher, ProviderImageRefresher>();
+        serviceCollection.AddSingleton(sp => new RedownloadScope(() => sp.GetRequiredService<IServerApplicationPaths>().InternalMetadataPath));
         serviceCollection.AddSingleton(sp => new ScanReportStore(DataFolder(sp)));
         serviceCollection.AddSingleton(sp => new CheckedFiles(DataFolder(sp)));
         serviceCollection.AddSingleton(sp => new ActivityStore(DataFolder(sp)));
+        serviceCollection.AddSingleton(sp => new ShrunkFiles(DataFolder(sp)));
+        serviceCollection.AddSingleton(sp => new RedownloadReportStore(DataFolder(sp)));
         serviceCollection.AddHostedService<AutoOptimiseService>();
         serviceCollection.AddHostedService<StartupScan>();
     }

@@ -14,7 +14,7 @@ namespace Jellyfin.Plugin.Jellysquash.Tasks;
 /// <summary>
 /// "Scan artwork": reports artwork over the limits without changing anything.
 /// </summary>
-public class ScanArtworkTask : IScheduledTask
+public class ScanArtworkTask : IScheduledTask, IConfigurableScheduledTask
 {
     /// <summary>The task's key.</summary>
     public const string TaskKey = "JellysquashScanArtwork";
@@ -23,6 +23,7 @@ public class ScanArtworkTask : IScheduledTask
     private readonly ArtworkOptimiser _optimiser;
     private readonly ScanReportStore _store;
     private readonly ActivityStore _activity;
+    private readonly ShrunkFiles _shrunk;
     private readonly Func<PluginConfiguration> _config;
     private readonly ILogger<ScanArtworkTask> _logger;
 
@@ -33,14 +34,16 @@ public class ScanArtworkTask : IScheduledTask
     /// <param name="optimiser">Optimiser (used read-only).</param>
     /// <param name="store">Report store.</param>
     /// <param name="activity">Activity store.</param>
+    /// <param name="shrunk">Shrunk images.</param>
     /// <param name="config">Settings.</param>
     /// <param name="logger">Logger.</param>
-    public ScanArtworkTask(ArtworkRunner runner, ArtworkOptimiser optimiser, ScanReportStore store, ActivityStore activity, Func<PluginConfiguration> config, ILogger<ScanArtworkTask> logger)
+    public ScanArtworkTask(ArtworkRunner runner, ArtworkOptimiser optimiser, ScanReportStore store, ActivityStore activity, ShrunkFiles shrunk, Func<PluginConfiguration> config, ILogger<ScanArtworkTask> logger)
     {
         _runner = runner;
         _optimiser = optimiser;
         _store = store;
         _activity = activity;
+        _shrunk = shrunk;
         _config = config;
         _logger = logger;
     }
@@ -52,10 +55,19 @@ public class ScanArtworkTask : IScheduledTask
     public string Key => TaskKey;
 
     /// <inheritdoc />
-    public string Description => "Lists artwork over the limits and the space it would save. Changes nothing.";
+    public string Description => "Lists artwork over the limits and the space it would save. Changes nothing. Started from the Jellysquash page.";
 
     /// <inheritdoc />
     public string Category => "Jellysquash";
+
+    /// <inheritdoc />
+    public bool IsHidden => true;
+
+    /// <inheritdoc />
+    public bool IsEnabled => true;
+
+    /// <inheritdoc />
+    public bool IsLogged => true;
 
     /// <inheritdoc />
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
@@ -70,6 +82,7 @@ public class ScanArtworkTask : IScheduledTask
                 {
                     results.Add(r);
                     _activity.Record(r, ProcessedBy.ScanTask);
+                    _shrunk.Record(r, _optimiser.RuleFor(r.Kind));
                 },
                 _config().EffectiveImagesAtOnce,
                 progress,
@@ -82,23 +95,15 @@ public class ScanArtworkTask : IScheduledTask
         }
         finally
         {
-            var report = ScanReport.From(results, Name, cancelled, DateTime.UtcNow);
+            var report = ScanReport.From(results, Name, cancelled, DateTime.UtcNow) with { SettingsHash = _config().SettingsHash() };
             _store.Save(report);
             _activity.Flush();
+            _shrunk.Flush();
             _logger.LogInformation("{Summary}", report.Describe());
         }
     }
 
-    /// <summary>Weekly, Sunday 02:00, stopping after 4 hours (design D8).</summary>
-    /// <returns>The default trigger.</returns>
-    public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() =>
-    [
-        new TaskTriggerInfo
-        {
-            Type = TaskTriggerInfoType.WeeklyTrigger,
-            DayOfWeek = DayOfWeek.Sunday,
-            TimeOfDayTicks = TimeSpan.FromHours(2).Ticks,
-            MaxRuntimeTicks = TimeSpan.FromHours(4).Ticks,
-        },
-    ];
+    /// <summary>No schedule: scans run from the Jellysquash page.</summary>
+    /// <returns>No triggers.</returns>
+    public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() => [];
 }

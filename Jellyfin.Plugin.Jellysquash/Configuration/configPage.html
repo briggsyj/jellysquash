@@ -7,102 +7,138 @@
 <body>
     <div id="JellysquashConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select">
         <style>
-            #JellysquashConfigPage .jsq-section { margin-bottom: 2.5em; }
-            #JellysquashConfigPage .jsq-tiles { display: flex; flex-wrap: wrap; gap: 1em; margin: 1em 0; }
-            #JellysquashConfigPage .jsq-tile { background: rgba(255,255,255,.06); border-radius: .3em; padding: .8em 1.2em; min-width: 10em; }
-            #JellysquashConfigPage .jsq-tile b { display: block; font-size: 1.6em; font-weight: 500; }
+            #JellysquashConfigPage .content-primary { max-width: 1400px; }
+            #JellysquashConfigPage [hidden] { display: none !important; }
+            #JellysquashConfigPage #JellysquashConfigForm { max-width: none; }
+            #JellysquashConfigPage .jsq-dialog p { margin: 0; }
             #JellysquashConfigPage .jsq-muted { color: rgba(255,255,255,.6); }
+            #JellysquashConfigPage .jsq-small { font-size: .9em; }
+            #JellysquashConfigPage .jsq-tabs { display: flex; gap: .3em; border-bottom: 1px solid rgba(255,255,255,.15); margin: 1em 0 1.5em; }
+            #JellysquashConfigPage .jsq-tab { background: none; border: 0; border-bottom: 3px solid transparent; color: rgba(255,255,255,.6); padding: .7em 1.1em; font: inherit; cursor: pointer; }
+            #JellysquashConfigPage .jsq-tab[aria-selected="true"] { color: #fff; border-bottom-color: #00a4dc; }
+            #JellysquashConfigPage .jsq-panel { display: flex; flex-direction: column; gap: 1.2em; }
+            #JellysquashConfigPage .jsq-panel[hidden] { display: none; }
+            #JellysquashConfigPage .jsq-card { background: rgba(255,255,255,.05); border-radius: .4em; padding: 1.1em 1.3em; }
+            #JellysquashConfigPage .jsq-card h3 { margin: 0 0 .5em; font-weight: 500; }
+            #JellysquashConfigPage .jsq-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(11em, 1fr)); gap: .8em; }
+            #JellysquashConfigPage .jsq-tile { background: rgba(255,255,255,.06); border-radius: .3em; padding: .8em 1em; }
+            #JellysquashConfigPage .jsq-tile b { display: block; font-size: 1.5em; font-weight: 500; }
+            #JellysquashConfigPage .jsq-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(17em, 1fr)); gap: 1.2em; align-items: start; }
+            #JellysquashConfigPage .jsq-row { display: flex; flex-wrap: wrap; gap: .6em; align-items: center; }
+            #JellysquashConfigPage .jsq-between { justify-content: space-between; }
+            #JellysquashConfigPage .jsq-row .emby-button { margin: 0; width: auto; }
             #JellysquashConfigPage table.jsq-table { width: 100%; border-collapse: collapse; }
-            #JellysquashConfigPage .jsq-table th { text-align: left; font-weight: 500; padding: .5em .6em; border-bottom: 1px solid rgba(255,255,255,.15); }
+            #JellysquashConfigPage .jsq-table th { text-align: left; font-weight: 500; padding: .5em .6em; border-bottom: 1px solid rgba(255,255,255,.15); color: rgba(255,255,255,.7); }
             #JellysquashConfigPage .jsq-table td { white-space: nowrap; padding: .45em .6em; border-bottom: 1px solid rgba(255,255,255,.06); vertical-align: middle; }
-            #JellysquashConfigPage .jsq-table input, #JellysquashConfigPage .jsq-table select { width: 6.5em; padding: .45em .5em; background: #292929; color: inherit; border: 0; border-radius: .2em; font: inherit; }
-            #JellysquashConfigPage .jsq-table select { width: 6em; }
-            #JellysquashConfigPage #jsqRules td:first-child, #JellysquashConfigPage #jsqAttentionRows td, #JellysquashConfigPage #jsqRecentRows td:first-child { white-space: normal; }
-            #JellysquashConfigPage .jsq-table input::placeholder { color: rgba(255,255,255,.45); }
-            #JellysquashConfigPage details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .6em; }
-            #JellysquashConfigPage details > summary::-webkit-details-marker { display: none; }
-            #JellysquashConfigPage details > summary::before { content: '\25B8'; }
-            #JellysquashConfigPage details[open] > summary::before { content: '\25BE'; }
-            #JellysquashConfigPage .jsq-badge { border-radius: 1em; padding: .05em .65em; font-size: .85em; background: rgba(255,255,255,.15); }
-            #JellysquashConfigPage .jsq-badge.jsq-warn { background: #e8a33d; color: #000; }
-            #JellysquashConfigPage .jsq-steps { display: flex; flex-wrap: wrap; gap: 1em; }
-            #JellysquashConfigPage .jsq-step { flex: 1 1 14em; background: rgba(255,255,255,.04); border-radius: .3em; padding: .8em 1em; }
-            #JellysquashConfigPage .jsq-step small { color: #00a4dc; font-weight: 500; letter-spacing: .05em; }
+            #JellysquashConfigPage .jsq-table td.jsq-wrap, #JellysquashConfigPage #jsqRules td:first-child { white-space: normal; }
+            #JellysquashConfigPage .jsq-table input, #JellysquashConfigPage .jsq-table select, #JellysquashConfigPage .jsq-num { width: 6.5em; padding: .45em .5em; background: #292929; color: inherit; border: 2px solid #292929; border-radius: .2em; font: inherit; box-sizing: border-box; }
+            #JellysquashConfigPage .jsq-table input:focus, #JellysquashConfigPage .jsq-num:focus { outline: none; border-color: #00a4dc; }
+            #JellysquashConfigPage .jsq-table input::placeholder, #JellysquashConfigPage .jsq-num::placeholder { color: rgba(255,255,255,.45); }
+            #JellysquashConfigPage .jsq-scroll { overflow-x: auto; }
+            #JellysquashConfigPage .jsq-presets { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
+            #JellysquashConfigPage .jsq-preset { background: #292929; border: 2px solid #292929; color: #fff; border-radius: .2em; padding: .5em 1.1em; font: inherit; cursor: pointer; }
+            #JellysquashConfigPage .jsq-preset[aria-pressed="true"] { border-color: #00a4dc; background: #00384b; }
+            #JellysquashConfigPage .jsq-custom { padding: .5em 1em; border: 2px dashed rgba(255,255,255,.3); border-radius: .2em; color: rgba(255,255,255,.5); }
+            #JellysquashConfigPage .jsq-custom.jsq-on { border-color: #e8a33d; color: #e8a33d; }
+            #JellysquashConfigPage .jsq-note { background: rgba(232,163,61,.12); color: #f3c27a; border-radius: .3em; padding: .6em .9em; }
+            #JellysquashConfigPage .jsq-info { background: rgba(0,164,220,.12); color: #9fdcf0; border-radius: .3em; padding: .6em .9em; }
+            #JellysquashConfigPage .jsq-warn { color: #e8a33d; }
+            #JellysquashConfigPage .jsq-bar { height: .5em; background: rgba(255,255,255,.12); border-radius: .25em; overflow: hidden; min-width: 6em; }
+            #JellysquashConfigPage .jsq-bar i { display: block; height: 100%; background: #00a4dc; }
+            #JellysquashConfigPage .jsq-banner { border-left: 3px solid #00a4dc; }
+            #JellysquashConfigPage details > summary { cursor: pointer; font-weight: 500; }
+            #JellysquashConfigPage label.jsq-field { display: flex; flex-direction: column; gap: .3em; margin: .6em 0; }
+            #JellysquashConfigPage .jsq-modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; z-index: 10000; padding: 1em; }
+            #JellysquashConfigPage .jsq-dialog { background: #202020; border-radius: .4em; padding: 1.4em; max-width: 34em; width: 100%; box-shadow: 0 .5em 2em #000; display: flex; flex-direction: column; gap: .8em; }
+            #JellysquashConfigPage .jsq-dialog h3 { margin: 0; font-weight: 500; }
+            #JellysquashConfigPage .jsq-dialog .jsq-row { justify-content: flex-end; }
+            #JellysquashConfigPage .jsq-list { list-style: none; margin: 0; padding: 0; }
+            #JellysquashConfigPage .jsq-list li { display: flex; justify-content: space-between; gap: 1em; padding: .35em 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+            #JellysquashConfigPage .button-danger { background: #c33; color: #fff; }
         </style>
         <div data-role="content">
             <div class="content-primary">
                 <h2 class="sectionTitle">Jellysquash</h2>
-                <p>Jellysquash makes artwork smaller so pages load faster.</p>
+                <p class="jsq-muted">Makes artwork smaller so pages load faster.</p>
 
-                <div class="jsq-section">
-                    <h3 class="sectionTitle">Last scan</h3>
-                    <p id="jsqScanWhen" class="jsq-muted">No scan yet. The first scan runs shortly after install.</p>
+                <div class="jsq-tabs" role="tablist">
+                    <button type="button" class="jsq-tab" role="tab" id="jsqTabOverview" aria-selected="true">Overview</button>
+                    <button type="button" class="jsq-tab" role="tab" id="jsqTabConfiguration" aria-selected="false">Configuration</button>
+                </div>
+
+                <div id="jsqOverview" class="jsq-panel" role="tabpanel">
                     <div class="jsq-tiles">
-                        <div class="jsq-tile"><span class="jsq-muted">Images to optimise</span><b id="jsqToOptimise">-</b></div>
-                        <div class="jsq-tile"><span class="jsq-muted">Size now</span><b id="jsqSizeNow">-</b></div>
-                        <div class="jsq-tile"><span class="jsq-muted">Estimated saving</span><b id="jsqSaving">-</b></div>
+                        <div class="jsq-tile"><span class="jsq-muted">Saved so far</span><b id="jsqSaved">0 MB</b><span id="jsqOptimised" class="jsq-muted jsq-small">0 images</span></div>
+                        <div class="jsq-tile"><span class="jsq-muted">Last optimise</span><b id="jsqLastOptimise">Not yet</b><span id="jsqLastOptimiseNote" class="jsq-muted jsq-small"></span></div>
+                        <div class="jsq-tile"><span class="jsq-muted">Needs attention</span><b id="jsqAttentionCount">0</b><span class="jsq-muted jsq-small">Failed, or over the limit at the smallest size</span></div>
                     </div>
-                    <p class="jsq-muted">Results for each file are in the Jellyfin log.</p>
-                </div>
 
-                <div class="jsq-section">
-                    <details id="jsqAttention">
-                        <summary><h3 class="sectionTitle" style="margin:0">Needs attention</h3><span id="jsqAttentionCount" class="jsq-badge">0</span></summary>
-                        <p class="jsq-muted">These images failed or are still over target. Open the item to choose a different image.</p>
-                        <table class="jsq-table">
-                            <thead><tr><th>Item</th><th>Artwork</th><th>Problem</th></tr></thead>
-                            <tbody id="jsqAttentionRows"></tbody>
-                        </table>
-                    </details>
-                </div>
-
-                <div class="jsq-section">
-                    <h3 class="sectionTitle">Saved so far</h3>
-                    <div class="jsq-tiles">
-                        <div class="jsq-tile"><span class="jsq-muted">Images optimised</span><b id="jsqOptimised">0</b></div>
-                        <div class="jsq-tile"><span class="jsq-muted">Space saved</span><b id="jsqSaved">0 MB</b></div>
-                        <div class="jsq-tile"><span class="jsq-muted">Failed</span><b id="jsqFailed">0</b></div>
+                    <div id="jsqRedownloadBanner" class="jsq-card jsq-banner jsq-row jsq-between" hidden>
+                        <span id="jsqRedownloadText"></span>
+                        <button is="emby-button" type="button" id="jsqRedownloadButton" class="raised emby-button"><span>Download again&#8230;</span></button>
                     </div>
-                    <h4>Recent activity</h4>
-                    <table class="jsq-table">
-                        <thead><tr><th>File</th><th>Artwork</th><th>How</th><th>Size</th><th>When</th></tr></thead>
-                        <tbody id="jsqRecentRows"></tbody>
-                    </table>
-                    <p class="jsq-muted">Shows the last 20 images. Includes automatic and manual work.</p>
-                </div>
 
-                <form id="JellysquashConfigForm">
-                    <div class="jsq-section">
-                        <h3 class="sectionTitle">Automatic</h3>
-                        <div class="checkboxContainer checkboxContainer-withDescription">
-                            <label>
-                                <input is="emby-checkbox" type="checkbox" id="AutoOptimise">
-                                <span>Optimise new artwork automatically</span>
-                            </label>
-                            <div class="fieldDescription checkboxFieldDescription">New artwork is optimised when Jellyfin saves it.</div>
+                    <div class="jsq-card" id="jsqScanCard">
+                        <div class="jsq-row jsq-between">
+                            <div>
+                                <h3>Scan and optimise</h3>
+                                <div class="jsq-muted jsq-small">Scan first to see the impact. Scanning changes nothing.</div>
+                            </div>
+                            <div class="jsq-row" id="jsqRunButtons">
+                                <button is="emby-button" type="button" id="jsqScan" class="raised emby-button"><span>Scan library</span></button>
+                                <button is="emby-button" type="button" id="jsqOptimise" class="raised button-submit emby-button"><span id="jsqOptimiseLabel">Optimise library&#8230;</span></button>
+                            </div>
                         </div>
-                        <p>Run <b>Optimise artwork</b> in <a href="#/dashboard/tasks" is="emby-linkbutton" class="button-link">Scheduled tasks</a> for existing artwork.</p>
+                        <div id="jsqProgress" hidden style="margin-top:1em">
+                            <div class="jsq-row jsq-between"><span id="jsqProgressText"></span><button is="emby-button" type="button" id="jsqCancel" class="raised emby-button"><span>Cancel</span></button></div>
+                            <div class="jsq-bar" style="margin-top:.5em"><i id="jsqProgressBar" style="width:0%"></i></div>
+                        </div>
+                        <p id="jsqScanState" class="jsq-muted" style="margin:.8em 0">No scan yet.</p>
+                        <div id="jsqScanResults" hidden>
+                            <div class="jsq-tiles">
+                                <div class="jsq-tile"><span class="jsq-muted">Over the limits</span><b id="jsqToOptimise">-</b><span id="jsqChecked" class="jsq-muted jsq-small"></span></div>
+                                <div class="jsq-tile"><span class="jsq-muted">Space to save</span><b id="jsqSaving">-</b><span id="jsqSizeNow" class="jsq-muted jsq-small"></span></div>
+                                <div class="jsq-tile"><span class="jsq-muted">Couldn't be read</span><b id="jsqScanFailed">-</b><span class="jsq-muted jsq-small">Listed in the Jellyfin log</span></div>
+                            </div>
+                            <div class="jsq-scroll" id="jsqKindTable" style="margin-top:.8em">
+                                <table class="jsq-table">
+                                    <thead><tr><th>Artwork</th><th>Over the limits</th><th>Now</th><th>After</th><th>Saving</th></tr></thead>
+                                    <tbody id="jsqKindRows"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <p id="jsqLastRedownload" class="jsq-muted jsq-small" hidden></p>
                     </div>
 
-                    <div class="jsq-section jsq-steps">
-                        <div class="jsq-step"><small>STEP 1</small><h4 style="margin:.3em 0">Resize</h4><div class="jsq-muted">The image is resized to fit the max size. It is never enlarged.</div></div>
-                        <div class="jsq-step"><small>STEP 2</small><h4 style="margin:.3em 0">Compress</h4><div class="jsq-muted">The image is saved in the set format and quality.</div></div>
-                        <div class="jsq-step"><small>STEP 3</small><h4 style="margin:.3em 0">Shrink further</h4><div class="jsq-muted">A file over its "Shrink if over" size is resized smaller.</div></div>
-                    </div>
-
-                    <div class="jsq-section">
-                        <h3 class="sectionTitle">Performance</h3>
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="ImagesAtOnce">Images processed at the same time</label>
-                            <input is="emby-input" type="number" id="ImagesAtOnce" min="1" max="64" step="1">
-                            <div class="fieldDescription">Leave empty for automatic: 1 image per 2 CPU cores.</div>
+                    <div class="jsq-grid3">
+                        <div class="jsq-card">
+                            <h3>Needs attention</h3>
+                            <p class="jsq-muted jsq-small">Open the item to choose a different image.</p>
+                            <ul class="jsq-list" id="jsqAttentionRows"></ul>
+                        </div>
+                        <div class="jsq-card">
+                            <h3>Recent activity</h3>
+                            <ul class="jsq-list" id="jsqRecentRows"></ul>
+                            <p class="jsq-muted jsq-small">The last 20 images, automatic and manual.</p>
                         </div>
                     </div>
+                </div>
 
-                    <div class="jsq-section">
-                        <h3 class="sectionTitle">Artwork limits</h3>
-                        <p class="jsq-muted">Empty sizes follow the image's shape. Transparent images are never saved as JPEG.</p>
-                        <div style="overflow-x:auto">
+                <form id="JellysquashConfigForm" class="jsq-panel" role="tabpanel" hidden>
+                    <div class="jsq-card">
+                        <div class="jsq-row jsq-between">
+                            <h3 style="margin:0">Preset</h3>
+                            <div class="jsq-presets" id="jsqPresets"></div>
+                        </div>
+                        <p class="jsq-muted jsq-small">4K is the default and removes the least detail. Pick a smaller screen only if nobody watches on a bigger one. Change any value below and the preset shows Custom.</p>
+                        <div class="jsq-note">Optimising replaces the original files. A larger preset later can't bring back detail that was removed, though Jellysquash can download the artwork again.</div>
+                        <div class="jsq-info" id="jsqLargerNote" hidden style="margin-top:.6em">These limits allow larger artwork than you have now. After saving, Jellysquash checks the library and offers to download shrunk artwork again.</div>
+                    </div>
+
+                    <div class="jsq-card">
+                        <h3>Artwork limits</h3>
+                        <p class="jsq-muted jsq-small">Empty sizes follow the image's shape. Transparent images are never saved as JPEG.</p>
+                        <div class="jsq-scroll">
                             <table class="jsq-table">
                                 <thead><tr><th>Artwork</th><th>Format</th><th>Max width</th><th>Max height</th><th>Quality</th><th>Shrink if over</th></tr></thead>
                                 <tbody id="jsqRules"></tbody>
@@ -110,26 +146,38 @@
                         </div>
                     </div>
 
-                    <div class="jsq-section">
-                        <details>
-                            <summary><h3 class="sectionTitle" style="margin:0">Advanced</h3></summary>
-                            <p class="jsq-muted">These rarely need changing.</p>
-                            <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="MinScalePercent">Never shrink below (%)</label>
-                                <input is="emby-input" type="number" id="MinScalePercent" min="10" max="100" step="1" required>
-                                <div class="fieldDescription">When a file is over its target size, it is shrunk at most 3 times, but never below this share of its max width and height.</div>
+                    <div class="jsq-grid3">
+                        <div class="jsq-card">
+                            <h3>Automatic</h3>
+                            <div class="checkboxContainer checkboxContainer-withDescription" style="margin:0">
+                                <label>
+                                    <input is="emby-checkbox" type="checkbox" id="AutoOptimise">
+                                    <span>Optimise new artwork as Jellyfin saves it</span>
+                                </label>
                             </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="MinSavingPercent">Replace only if smaller by (%)</label>
-                                <input is="emby-input" type="number" id="MinSavingPercent" min="0" max="90" step="1" required>
-                                <div class="fieldDescription">The original is kept unless the new file is at least this much smaller.</div>
-                            </div>
-                        </details>
+                        </div>
+                        <div class="jsq-card">
+                            <h3>Images at once</h3>
+                            <input class="jsq-num" type="number" id="ImagesAtOnce" min="1" max="64" step="1" aria-label="Images processed at the same time">
+                            <p class="jsq-muted jsq-small">Empty uses 1 image per 2 CPU cores.</p>
+                        </div>
+                        <div class="jsq-card">
+                            <details>
+                                <summary>Advanced</summary>
+                                <label class="jsq-field" for="MinScalePercent">Never shrink below (%)
+                                    <input class="jsq-num" type="number" id="MinScalePercent" min="10" max="100" step="1" required>
+                                </label>
+                                <span class="jsq-muted jsq-small">A file over its "Shrink if over" size is shrunk at most 3 times, never below this share of its max size.</span>
+                                <label class="jsq-field" for="MinSavingPercent">Replace only if smaller by (%)
+                                    <input class="jsq-num" type="number" id="MinSavingPercent" min="0" max="90" step="1" required>
+                                </label>
+                            </details>
+                        </div>
                     </div>
 
-                    <div>
-                        <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
-                        <button is="emby-button" type="button" id="jsqReset" class="raised button-cancel block emby-button"><span>Reset to defaults</span></button>
+                    <div class="jsq-row">
+                        <button is="emby-button" type="submit" class="raised button-submit emby-button"><span>Save</span></button>
+                        <button is="emby-button" type="button" id="jsqReset" class="raised button-cancel emby-button"><span>Reset to defaults</span></button>
                     </div>
                 </form>
             </div>
@@ -141,22 +189,77 @@
                 var page = document.querySelector('#JellysquashConfigPage');
                 var form = page.querySelector('#JellysquashConfigForm');
                 var formatNames = { Jpeg: 'JPEG', Webp: 'WebP', Png: 'PNG' };
+                var info = null;
                 var rows = [];
                 var labels = {};
+                var savedConfig = null;
+                var report = null;
+                var pollTimer = null;
+                var afterScan = null;
+                var shownRunning = false;
 
+                function $(sel) { return page.querySelector(sel); }
                 function el(tag, text, cls) {
                     var e = document.createElement(tag);
                     if (text !== undefined && text !== null) { e.textContent = text; }
                     if (cls) { e.className = cls; }
                     return e;
                 }
-
                 function mb(bytes) { return (bytes / 1048576).toFixed(1) + ' MB'; }
                 function kb(bytes) { return Math.round(bytes / 1024) + ' KB'; }
                 function fileName(path) { return String(path || '').split(/[\\/]/).pop(); }
                 function when(utc) { return new Date(utc).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); }
                 function intOrZero(v) { var n = parseInt(v, 10); return isNaN(n) ? 0 : n; }
+                function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+                function getJson(path) { return ApiClient.getJSON(ApiClient.getUrl(path)); }
+                function call(method, path) { return ApiClient.ajax({ type: method, url: ApiClient.getUrl(path) }); }
 
+                // ---------- Dialogs ----------
+                // buttons: [{ text, value, primary, danger }]; resolves with the chosen value (Escape or backdrop = first button).
+                function dialog(title, body, buttons) {
+                    return new Promise(function (resolve) {
+                        var modal = el('div', null, 'jsq-modal');
+                        var box = el('div', null, 'jsq-dialog');
+                        box.setAttribute('role', 'dialog');
+                        box.setAttribute('aria-modal', 'true');
+                        box.appendChild(el('h3', title));
+                        (Array.isArray(body) ? body : [body]).forEach(function (part) {
+                            box.appendChild(typeof part === 'string' ? el('p', part, 'jsq-muted') : part);
+                        });
+                        var row = el('div', null, 'jsq-row');
+                        function close(value) {
+                            document.removeEventListener('keydown', onKey, true);
+                            modal.remove();
+                            resolve(value);
+                        }
+                        function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); close(buttons[0].value); } }
+                        buttons.forEach(function (b) {
+                            var btn = el('button', b.text, 'raised emby-button' + (b.primary ? ' button-submit' : '') + (b.danger ? ' button-danger' : ''));
+                            btn.type = 'button';
+                            btn.addEventListener('click', function () { close(b.value); });
+                            row.appendChild(btn);
+                        });
+                        box.appendChild(row);
+                        modal.appendChild(box);
+                        modal.addEventListener('click', function (e) { if (e.target === modal) { close(buttons[0].value); } });
+                        document.addEventListener('keydown', onKey, true);
+                        page.appendChild(modal);
+                        row.lastChild.focus();
+                    });
+                }
+
+                // ---------- Tabs ----------
+                function showTab(name) {
+                    var overview = name !== 'configuration';
+                    $('#jsqTabOverview').setAttribute('aria-selected', String(overview));
+                    $('#jsqTabConfiguration').setAttribute('aria-selected', String(!overview));
+                    $('#jsqOverview').hidden = !overview;
+                    form.hidden = overview;
+                }
+                $('#jsqTabOverview').addEventListener('click', function () { showTab('overview'); });
+                $('#jsqTabConfiguration').addEventListener('click', function () { showTab('configuration'); });
+
+                // ---------- Artwork limits table ----------
                 function updatePlaceholders(tr, row) {
                     var w = tr.querySelector('[data-field="MaxWidth"]');
                     var h = tr.querySelector('[data-field="MaxHeight"]');
@@ -182,7 +285,7 @@
                 }
 
                 function buildRules(saved) {
-                    var body = page.querySelector('#jsqRules');
+                    var body = $('#jsqRules');
                     body.innerHTML = '';
                     rows.forEach(function (row) {
                         var rule = (saved || []).filter(function (r) { return r.Kind === row.Kind; })[0] || row.Defaults;
@@ -190,7 +293,7 @@
                         tr.setAttribute('data-kind', row.Kind);
                         var name = el('td');
                         name.appendChild(el('div', row.Label));
-                        name.appendChild(el('div', row.Description, 'jsq-muted'));
+                        name.appendChild(el('div', row.Description, 'jsq-muted jsq-small'));
                         tr.appendChild(name);
 
                         var select = el('select');
@@ -220,95 +323,133 @@
                         body.appendChild(tr);
                         updatePlaceholders(tr, row);
                     });
+                    refreshPresetState();
                 }
 
+                function readRules() {
+                    return Array.prototype.map.call(page.querySelectorAll('#jsqRules tr'), function (tr) {
+                        function v(field) { return tr.querySelector('[data-field="' + field + '"]').value; }
+                        return {
+                            Kind: tr.getAttribute('data-kind'),
+                            Format: v('Format'),
+                            MaxWidth: intOrZero(v('MaxWidth')),
+                            MaxHeight: intOrZero(v('MaxHeight')),
+                            Quality: intOrZero(v('Quality')),
+                            ShrinkOverKb: intOrZero(v('ShrinkOverKb'))
+                        };
+                    });
+                }
+
+                // ---------- Presets ----------
+                function presetRule(preset, kind) {
+                    return preset.Rows.filter(function (r) { return r.Kind === kind; })[0];
+                }
+
+                function matchingPreset(rules) {
+                    return (info ? info.Presets : []).filter(function (p) {
+                        return rules.every(function (r) {
+                            var row = presetRule(p, r.Kind);
+                            return row && r.MaxWidth === row.MaxWidth && r.MaxHeight === 0 && r.Quality === p.Quality && r.ShrinkOverKb === row.ShrinkOverKb;
+                        });
+                    })[0] || null;
+                }
+
+                function applyPreset(preset) {
+                    Array.prototype.forEach.call(page.querySelectorAll('#jsqRules tr'), function (tr) {
+                        var kind = tr.getAttribute('data-kind');
+                        var row = presetRule(preset, kind);
+                        tr.querySelector('[data-field="MaxWidth"]').value = row.MaxWidth;
+                        tr.querySelector('[data-field="MaxHeight"]').value = '';
+                        tr.querySelector('[data-field="Quality"]').value = preset.Quality;
+                        tr.querySelector('[data-field="ShrinkOverKb"]').value = row.ShrinkOverKb;
+                        updatePlaceholders(tr, rows.filter(function (r) { return r.Kind === kind; })[0]);
+                    });
+                    refreshPresetState();
+                }
+
+                function buildPresets() {
+                    var box = $('#jsqPresets');
+                    box.innerHTML = '';
+                    info.Presets.forEach(function (p) {
+                        var b = el('button', p.Name, 'jsq-preset');
+                        b.type = 'button';
+                        b.setAttribute('data-preset', p.Name);
+                        b.setAttribute('aria-pressed', 'false');
+                        b.addEventListener('click', function () { choosePreset(p); });
+                        box.appendChild(b);
+                    });
+                    box.appendChild(el('span', 'Custom', 'jsq-custom'));
+                }
+
+                function choosePreset(preset) {
+                    var current = matchingPreset(readRules());
+                    if (current && current.Name === preset.Name) { return; }
+                    var ask = current ? Promise.resolve('ok') : dialog(
+                        'Replace your custom values?',
+                        'Your changes to the artwork limits will be replaced with the ' + preset.Name + ' preset. Nothing is saved until you press Save.',
+                        [{ text: 'Cancel', value: 'cancel' }, { text: 'Use ' + preset.Name, value: 'ok', primary: true }]);
+                    ask.then(function (choice) { if (choice === 'ok') { applyPreset(preset); } });
+                }
+
+                function refreshPresetState() {
+                    if (!info) { return; }
+                    var rules = readRules();
+                    var match = matchingPreset(rules);
+                    Array.prototype.forEach.call(page.querySelectorAll('.jsq-preset'), function (b) {
+                        b.setAttribute('aria-pressed', String(!!match && b.getAttribute('data-preset') === match.Name));
+                    });
+                    var custom = page.querySelector('.jsq-custom');
+                    if (custom) { custom.className = 'jsq-custom' + (match ? '' : ' jsq-on'); }
+                    $('#jsqLargerNote').hidden = !(savedConfig && compareLimits(savedConfig.Rules, rules).larger);
+                }
+
+                // ---------- Comparing limits ----------
+                function box(rule) {
+                    var row = rows.filter(function (r) { return r.Kind === rule.Kind; })[0] || {};
+                    var w = rule.MaxWidth, h = rule.MaxHeight;
+                    if (row.RatioWidth && row.RatioHeight) {
+                        if (w && !h) { h = Math.round(w * row.RatioHeight / row.RatioWidth); }
+                        if (h && !w) { w = Math.round(h * row.RatioWidth / row.RatioHeight); }
+                    }
+                    return { w: w || Infinity, h: h || Infinity };
+                }
+
+                function compareLimits(before, after) {
+                    var result = { lower: false, larger: false };
+                    (after || []).forEach(function (a) {
+                        var b = (before || []).filter(function (r) { return r.Kind === a.Kind; })[0];
+                        if (!b) { return; }
+                        var ba = box(a), bb = box(b);
+                        if (ba.w < bb.w || ba.h < bb.h || a.Quality < b.Quality || a.ShrinkOverKb < b.ShrinkOverKb) { result.lower = true; }
+                        if (ba.w > bb.w || ba.h > bb.h) { result.larger = true; }
+                    });
+                    return result;
+                }
+
+                // ---------- Form ----------
                 function fill(config) {
-                    page.querySelector('#AutoOptimise').checked = !!config.AutoOptimise;
-                    page.querySelector('#ImagesAtOnce').value = config.ImagesAtOnce > 0 ? config.ImagesAtOnce : '';
-                    page.querySelector('#MinScalePercent').value = config.MinScalePercent;
-                    page.querySelector('#MinSavingPercent').value = config.MinSavingPercent;
+                    $('#AutoOptimise').checked = !!config.AutoOptimise;
+                    $('#ImagesAtOnce').value = config.ImagesAtOnce > 0 ? config.ImagesAtOnce : '';
+                    $('#MinScalePercent').value = config.MinScalePercent;
+                    $('#MinSavingPercent').value = config.MinSavingPercent;
                     buildRules(config.Rules);
                 }
 
-                function renderReport(report) {
-                    var scan = report.LastScan;
-                    if (scan) {
-                        var verb = scan.Source === 'Optimise artwork' ? 'Optimised' : 'Scanned';
-                        page.querySelector('#jsqScanWhen').textContent = verb + ' ' + when(scan.GeneratedUtc) + (scan.Cancelled ? ' (stopped early).' : '.');
-                        page.querySelector('#jsqToOptimise').textContent = scan.ToOptimise;
-                        page.querySelector('#jsqSizeNow').textContent = mb(scan.Bytes);
-                        page.querySelector('#jsqSaving').textContent = mb(Math.max(0, scan.Bytes - scan.EstimatedBytes));
-                    }
+                form.addEventListener('input', refreshPresetState);
+                form.addEventListener('change', refreshPresetState);
 
-                    page.querySelector('#jsqOptimised').textContent = report.ImagesOptimised;
-                    page.querySelector('#jsqSaved').textContent = mb(report.BytesSaved);
-                    page.querySelector('#jsqFailed').textContent = report.Failed;
-
-                    var count = page.querySelector('#jsqAttentionCount');
-                    count.textContent = report.NeedsAttention.length;
-                    count.className = 'jsq-badge' + (report.NeedsAttention.length ? ' jsq-warn' : '');
-                    var attention = page.querySelector('#jsqAttentionRows');
-                    attention.innerHTML = '';
-                    report.NeedsAttention.forEach(function (a) {
-                        var tr = el('tr');
-                        var item = el('td');
-                        if (a.ItemId && !/^0+$/.test(a.ItemId.replace(/-/g, ''))) {
-                            var link = el('a', a.ItemName || fileName(a.Path));
-                            link.href = '#/details?id=' + encodeURIComponent(a.ItemId.replace(/-/g, ''));
-                            link.className = 'button-link';
-                            item.appendChild(link);
-                        } else {
-                            item.textContent = a.ItemName || fileName(a.Path);
-                        }
-                        item.title = a.Path;
-                        tr.appendChild(item);
-                        tr.appendChild(el('td', labels[a.Kind] || a.Kind));
-                        tr.appendChild(el('td', a.Error ? 'Could not be read: ' + a.Error : 'Over target: ' + kb(a.Bytes) + ' after shrinking'));
-                        attention.appendChild(tr);
-                    });
-
-                    var recent = page.querySelector('#jsqRecentRows');
-                    recent.innerHTML = '';
-                    report.Recent.forEach(function (r) {
-                        var tr = el('tr');
-                        var file = el('td', fileName(r.Path));
-                        file.title = r.Path;
-                        tr.appendChild(file);
-                        tr.appendChild(el('td', labels[r.Kind] || r.Kind));
-                        tr.appendChild(el('td', r.Error ? 'Failed: ' + r.Error : (r.Source === 'Automatic' ? 'Automatic' : 'Optimise task')));
-                        tr.appendChild(el('td', r.Error ? kb(r.Bytes) : kb(r.Bytes) + ' \u2192 ' + kb(r.NewBytes)));
-                        tr.appendChild(el('td', when(r.TimeUtc)));
-                        recent.appendChild(tr);
-                    });
-                }
-
-                function getJson(path) {
-                    return ApiClient.getJSON(ApiClient.getUrl(path));
-                }
-
-                page.addEventListener('pageshow', function () {
-                    Dashboard.showLoadingMsg();
-                    getJson('Jellysquash/Info').then(function (info) {
-                        rows = info.Rows;
-                        rows.forEach(function (r) { labels[r.Kind] = r.Label; });
-                        page.querySelector('#ImagesAtOnce').placeholder = String(info.AutomaticImagesAtOnce);
-                        return ApiClient.getPluginConfiguration(pluginId);
-                    }).then(function (config) {
-                        fill(config);
-                        Dashboard.hideLoadingMsg();
-                        return getJson('Jellysquash/Report');
-                    }).then(renderReport).catch(function () {
-                        Dashboard.hideLoadingMsg();
-                    });
-                });
-
-                page.querySelector('#jsqReset').addEventListener('click', function () {
-                    fill({
-                        AutoOptimise: true,
-                        ImagesAtOnce: 0,
-                        MinScalePercent: 75,
-                        MinSavingPercent: 10,
-                        Rules: rows.map(function (r) { return r.Defaults; })
+                $('#jsqReset').addEventListener('click', function () {
+                    var def = info.Presets.filter(function (p) { return p.Name === info.DefaultPreset; })[0];
+                    dialog('Reset to the defaults?', 'All settings go back to the defaults, with the ' + def.Name + ' preset. Your current values will be lost. Nothing is saved until you press Save.',
+                        [{ text: 'Cancel', value: 'cancel' }, { text: 'Reset', value: 'ok', primary: true }]).then(function (choice) {
+                        if (choice !== 'ok') { return; }
+                        fill({
+                            AutoOptimise: true,
+                            ImagesAtOnce: 0,
+                            MinScalePercent: 75,
+                            MinSavingPercent: 10,
+                            Rules: rows.map(function (r) { return r.Defaults; })
+                        });
                     });
                 });
 
@@ -321,6 +462,22 @@
                     })[0];
                 }
 
+                function save() {
+                    Dashboard.showLoadingMsg();
+                    return ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        config.AutoOptimise = $('#AutoOptimise').checked;
+                        config.ImagesAtOnce = intOrZero($('#ImagesAtOnce').value);
+                        config.MinScalePercent = intOrZero($('#MinScalePercent').value);
+                        config.MinSavingPercent = intOrZero($('#MinSavingPercent').value);
+                        config.Rules = readRules();
+                        return ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                            savedConfig = config;
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                            refreshPresetState();
+                        });
+                    });
+                }
+
                 form.addEventListener('submit', function (e) {
                     e.preventDefault();
                     var bad = invalidInput();
@@ -330,29 +487,236 @@
                         return false;
                     }
 
-                    Dashboard.showLoadingMsg();
-                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
-                        config.AutoOptimise = page.querySelector('#AutoOptimise').checked;
-                        config.ImagesAtOnce = intOrZero(page.querySelector('#ImagesAtOnce').value);
-                        config.MinScalePercent = intOrZero(page.querySelector('#MinScalePercent').value);
-                        config.MinSavingPercent = intOrZero(page.querySelector('#MinSavingPercent').value);
-                        config.Rules = Array.prototype.map.call(page.querySelectorAll('#jsqRules tr'), function (tr) {
-                            function v(field) { return tr.querySelector('[data-field="' + field + '"]').value; }
-                            return {
-                                Kind: tr.getAttribute('data-kind'),
-                                Format: v('Format'),
-                                MaxWidth: intOrZero(v('MaxWidth')),
-                                MaxHeight: intOrZero(v('MaxHeight')),
-                                Quality: intOrZero(v('Quality')),
-                                ShrinkOverKb: intOrZero(v('ShrinkOverKb'))
-                            };
+                    var change = compareLimits(savedConfig && savedConfig.Rules, readRules());
+                    var ask = !change.lower ? Promise.resolve('save') : dialog(
+                        'Lower limits. Optimise the library now?',
+                        ['New artwork uses the lower limits straight away.',
+                            'Optimising shrinks existing artwork too. It replaces the current files and can\'t be undone.'],
+                        [{ text: 'Cancel', value: 'cancel' }, { text: 'Save only', value: 'save' }, { text: 'Save and optimise library', value: 'optimise', danger: true }]);
+
+                    ask.then(function (choice) {
+                        if (choice === 'cancel') { return; }
+                        return save().then(function () {
+                            if (choice === 'optimise') {
+                                return start('Optimise');
+                            }
+                            if (change.larger) {
+                                // Check the library, then offer to download shrunk artwork again.
+                                afterScan = 'redownload';
+                                return start('Scan');
+                            }
                         });
-                        return ApiClient.updatePluginConfiguration(pluginId, config);
-                    }).then(function (result) {
-                        Dashboard.processPluginConfigurationUpdateResult(result);
                     });
                     return false;
                 });
+
+                // ---------- Runs ----------
+                function start(task) {
+                    return call('POST', 'Jellysquash/Run/' + task).then(function () {
+                        showTab('overview');
+                        refresh();
+                    }, function () {
+                        Dashboard.alert('Jellysquash is already busy. Try again when it has finished.');
+                    });
+                }
+
+                $('#jsqScan').addEventListener('click', function () { afterScan = null; start('Scan'); });
+                $('#jsqCancel').addEventListener('click', function () { call('DELETE', 'Jellysquash/Run').then(refresh); });
+
+                $('#jsqOptimise').addEventListener('click', function () {
+                    var scan = report && report.LastScan;
+                    if (!scan || !report.ScanUpToDate) {
+                        dialog('Scan first?', 'The limits changed since the last scan, or there is no scan yet. Scan the library to see what optimising would change. Scanning changes nothing.',
+                            [{ text: 'Cancel', value: 'cancel' }, { text: 'Scan library', value: 'scan', primary: true }]).then(function (choice) {
+                            if (choice === 'scan') { afterScan = null; start('Scan'); }
+                        });
+                        return;
+                    }
+                    if (!scan.ToOptimise) {
+                        dialog('Nothing to optimise', 'The last scan found no artwork over the limits.', [{ text: 'OK', value: 'ok', primary: true }]);
+                        return;
+                    }
+                    dialog('Optimise ' + plural(scan.ToOptimise, 'image') + '?',
+                        'The last scan found ' + plural(scan.ToOptimise, 'image') + ' over the limits, saving about ' + mb(Math.max(0, scan.Bytes - scan.EstimatedBytes)) + '. They are replaced with smaller copies. This can\'t be undone.',
+                        [{ text: 'Cancel', value: 'cancel' }, { text: 'Optimise', value: 'ok', danger: true }]).then(function (choice) {
+                        if (choice === 'ok') { start('Optimise'); }
+                    });
+                });
+
+                function redownloadDialog() {
+                    var r = report.Redownload;
+                    var list = el('ul', null, 'jsq-list');
+                    Object.keys(r.Kinds).forEach(function (k) {
+                        var li = el('li');
+                        li.appendChild(el('span', labels[k] || k));
+                        li.appendChild(el('span', String(r.Kinds[k])));
+                        list.appendChild(li);
+                    });
+                    var parts = ['These were shrunk below the current limits. Jellyfin downloads them again from the metadata providers, and they are optimised to the current limits. Text metadata is not changed. Artwork stored next to your media files is left alone.', list];
+                    if (r.Estimated > 0) {
+                        parts.push(plural(r.Estimated, 'image') + ' are an estimate: artwork shrunk before this version has no record, so images sitting exactly at an old limit are counted.');
+                    }
+                    var warn = el('div', 'Artwork you picked or uploaded yourself may be replaced with the provider\'s first choice. Jellyfin doesn\'t record where an image came from.', 'jsq-note');
+                    parts.push(warn);
+                    return dialog('Download ' + plural(r.Count, 'image') + ' again?', parts,
+                        [{ text: 'Not now', value: 'no' }, { text: 'Download again', value: 'ok', primary: true }]).then(function (choice) {
+                        if (choice === 'ok') { start('Redownload'); }
+                    });
+                }
+
+                $('#jsqRedownloadButton').addEventListener('click', redownloadDialog);
+
+                // ---------- Overview ----------
+                function renderReport(data) {
+                    var wasRunning = report && report.Running;
+                    report = data;
+
+                    $('#jsqSaved').textContent = mb(data.BytesSaved);
+                    $('#jsqOptimised').textContent = plural(data.ImagesOptimised, 'image') + ' optimised';
+                    $('#jsqAttentionCount').textContent = data.NeedsAttention.length;
+                    $('#jsqAttentionCount').className = data.NeedsAttention.length ? 'jsq-warn' : '';
+
+                    var scan = data.LastScan;
+                    var lastOptimise = scan && scan.Source === 'Optimise artwork' ? scan : null;
+                    $('#jsqLastOptimise').textContent = lastOptimise ? when(lastOptimise.GeneratedUtc) : 'Not yet';
+                    $('#jsqLastOptimiseNote').textContent = lastOptimise ? plural(lastOptimise.Checked, 'image') + ' checked' : 'Existing artwork waits for Optimise';
+
+                    // Running task
+                    var running = data.Running;
+                    $('#jsqProgress').hidden = !running;
+                    $('#jsqRunButtons').hidden = !!running;
+                    if (running) {
+                        var verb = running.Task === 'Scan' ? 'Scanning' : running.Task === 'Optimise' ? 'Optimising' : 'Downloading artwork again';
+                        $('#jsqProgressText').textContent = verb + ': ' + Math.round(running.Progress) + '%';
+                        $('#jsqProgressBar').style.width = Math.round(running.Progress) + '%';
+                    }
+
+                    // Scan results
+                    $('#jsqScanResults').hidden = !scan;
+                    if (!scan) {
+                        $('#jsqScanState').textContent = 'No scan yet.';
+                    } else {
+                        var what = scan.Source === 'Optimise artwork' ? 'Optimised' : 'Scanned';
+                        var state = what + ' ' + when(scan.GeneratedUtc) + (scan.Cancelled ? ' (stopped early).' : '.');
+                        if (!data.ScanUpToDate) { state += ' Out of date: the limits changed. Scan again.'; }
+                        $('#jsqScanState').textContent = state;
+                        $('#jsqScanState').className = data.ScanUpToDate ? 'jsq-muted' : 'jsq-warn';
+                        $('#jsqToOptimise').textContent = scan.ToOptimise;
+                        $('#jsqChecked').textContent = 'of ' + scan.Checked + ' checked';
+                        $('#jsqSaving').textContent = 'about ' + mb(Math.max(0, scan.Bytes - scan.EstimatedBytes));
+                        $('#jsqSizeNow').textContent = 'from ' + mb(scan.Bytes) + ' now';
+                        $('#jsqScanFailed').textContent = scan.Failed;
+                        var body = $('#jsqKindRows');
+                        body.innerHTML = '';
+                        rows.forEach(function (row) {
+                            var k = scan.Kinds[row.Kind];
+                            if (!k || !k.Count) { return; }
+                            var tr = el('tr');
+                            tr.appendChild(el('td', row.Label, 'jsq-wrap'));
+                            tr.appendChild(el('td', String(k.Count)));
+                            tr.appendChild(el('td', mb(k.Bytes)));
+                            tr.appendChild(el('td', mb(k.EstimatedBytes)));
+                            var cell = el('td');
+                            var bar = el('div', null, 'jsq-bar');
+                            var fillBar = el('i');
+                            fillBar.style.width = (k.Bytes ? Math.round(100 * Math.max(0, k.Bytes - k.EstimatedBytes) / k.Bytes) : 0) + '%';
+                            bar.appendChild(fillBar);
+                            cell.appendChild(bar);
+                            tr.appendChild(cell);
+                            body.appendChild(tr);
+                        });
+                        $('#jsqKindTable').hidden = !body.children.length;
+                    }
+                    var opt = $('#jsqOptimiseLabel');
+                    opt.textContent = scan && data.ScanUpToDate && scan.ToOptimise > 0 ? 'Optimise ' + plural(scan.ToOptimise, 'image') + '\u2026' : 'Optimise library\u2026';
+
+                    // Re-download reminder and last result
+                    var r = data.Redownload;
+                    $('#jsqRedownloadBanner').hidden = !(r && r.Count > 0) || !!running;
+                    if (r && r.Count > 0) {
+                        $('#jsqRedownloadText').textContent = plural(r.Count, 'image') + ' are smaller than your limits and can be downloaded again.';
+                    }
+                    var last = data.LastRedownload;
+                    $('#jsqLastRedownload').hidden = !last;
+                    if (last) {
+                        $('#jsqLastRedownload').textContent = 'Downloaded again ' + when(last.GeneratedUtc) + (last.Cancelled ? ' (stopped early)' : '') + ': '
+                            + last.Replaced + ' replaced with larger artwork, ' + last.Kept + ' kept (nothing larger at the provider), ' + last.Failed + ' failed.';
+                    }
+
+                    // Needs attention
+                    var attention = $('#jsqAttentionRows');
+                    attention.innerHTML = '';
+                    if (!data.NeedsAttention.length) { attention.appendChild(el('li', 'Nothing needs attention.', 'jsq-muted')); }
+                    data.NeedsAttention.forEach(function (a) {
+                        var li = el('li');
+                        var name = el('span');
+                        var text = (a.ItemName || fileName(a.Path)) + ' \u00b7 ' + (labels[a.Kind] || a.Kind);
+                        if (a.ItemId && !/^0+$/.test(a.ItemId.replace(/-/g, ''))) {
+                            var link = el('a', text);
+                            link.href = '#/details?id=' + encodeURIComponent(a.ItemId.replace(/-/g, ''));
+                            link.className = 'button-link';
+                            name.appendChild(link);
+                        } else {
+                            name.textContent = text;
+                        }
+                        name.title = a.Path;
+                        li.appendChild(name);
+                        li.appendChild(el('span', a.Error ? 'Could not be read: ' + a.Error : 'Over ' + kb(a.TargetBytes) + ' at the smallest size', 'jsq-muted jsq-small'));
+                        attention.appendChild(li);
+                    });
+
+                    // Recent activity
+                    var how = { Automatic: 'Automatic', OptimiseTask: 'Optimise', ScanTask: 'Scan', Redownload: 'Downloaded again' };
+                    var recent = $('#jsqRecentRows');
+                    recent.innerHTML = '';
+                    if (!data.Recent.length) { recent.appendChild(el('li', 'Nothing yet.', 'jsq-muted')); }
+                    data.Recent.forEach(function (r) {
+                        var li = el('li');
+                        var name = el('span', fileName(r.Path) + ' \u00b7 ' + (labels[r.Kind] || r.Kind));
+                        name.title = r.Path + ' \u00b7 ' + when(r.TimeUtc) + ' \u00b7 ' + (how[r.Source] || r.Source);
+                        li.appendChild(name);
+                        li.appendChild(el('span', r.Error ? 'Failed: ' + r.Error : kb(r.Bytes) + ' \u2192 ' + kb(r.NewBytes), 'jsq-muted jsq-small'));
+                        recent.appendChild(li);
+                    });
+
+                    // Follow a run until it ends.
+                    clearTimeout(pollTimer);
+                    if (running) {
+                        shownRunning = true;
+                        pollTimer = setTimeout(refresh, 2000);
+                    } else if (wasRunning || shownRunning) {
+                        shownRunning = false;
+                        if (afterScan === 'redownload') {
+                            afterScan = null;
+                            if (r && r.Count > 0) { redownloadDialog(); }
+                        }
+                    }
+                }
+
+                function refresh() {
+                    return getJson('Jellysquash/Report').then(renderReport);
+                }
+
+                page.addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    getJson('Jellysquash/Info').then(function (data) {
+                        info = data;
+                        rows = info.Rows;
+                        rows.forEach(function (r) { labels[r.Kind] = r.Label; });
+                        $('#ImagesAtOnce').placeholder = String(info.AutomaticImagesAtOnce);
+                        buildPresets();
+                        return ApiClient.getPluginConfiguration(pluginId);
+                    }).then(function (config) {
+                        savedConfig = config;
+                        fill(config);
+                        Dashboard.hideLoadingMsg();
+                        return refresh();
+                    }).catch(function () {
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                page.addEventListener('pagehide', function () { clearTimeout(pollTimer); });
             })();
         </script>
     </div>

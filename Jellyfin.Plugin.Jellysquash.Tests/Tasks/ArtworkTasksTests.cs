@@ -23,7 +23,7 @@ namespace Jellyfin.Plugin.Jellysquash.Tests.Tasks;
 public sealed class ArtworkTasksTests : IDisposable
 {
     private readonly TempDir _dir = new();
-    private readonly PluginConfiguration _config = new();
+    private readonly PluginConfiguration _config = TestConfig.WithPreset();
     private readonly TestLibrary _library = new();
     private readonly FakeRecords _records = new();
     private readonly ArtworkOptimiser _optimiser;
@@ -31,6 +31,7 @@ public sealed class ArtworkTasksTests : IDisposable
     private readonly ArtworkRunner _runner;
     private readonly ScanReportStore _store;
     private readonly ActivityStore _activity;
+    private readonly ShrunkFiles _shrunk;
     private string _poster = string.Empty;
     private string _logo = string.Empty;
     private string _small = string.Empty;
@@ -44,13 +45,14 @@ public sealed class ArtworkTasksTests : IDisposable
         _runner = new ArtworkRunner(new ArtworkEnumerator(_library.Manager, _library.ChapterManager), _optimiser, _checked);
         _store = new ScanReportStore(data);
         _activity = new ActivityStore(data);
+        _shrunk = new ShrunkFiles(data);
     }
 
     public void Dispose() => _dir.Dispose();
 
-    private ScanArtworkTask Scan() => new(_runner, _optimiser, _store, _activity, () => _config, NullLogger<ScanArtworkTask>.Instance);
+    private ScanArtworkTask Scan() => new(_runner, _optimiser, _store, _activity, _shrunk, () => _config, NullLogger<ScanArtworkTask>.Instance);
 
-    private OptimiseArtworkTask OptimiseTask() => new(_runner, _optimiser, _store, _activity, () => _config, NullLogger<OptimiseArtworkTask>.Instance);
+    private OptimiseArtworkTask OptimiseTask() => new(_runner, _optimiser, _store, _activity, _shrunk, () => _config, NullLogger<OptimiseArtworkTask>.Instance);
 
     private void BuildLibrary()
     {
@@ -127,16 +129,14 @@ public sealed class ArtworkTasksTests : IDisposable
     }
 
     [Fact]
-    public void Scan_runs_weekly_on_sunday_at_two_for_four_hours()
+    public void Tasks_are_hidden_and_have_no_schedule()
     {
-        var trigger = Assert.Single(Scan().GetDefaultTriggers());
-        Assert.Equal(TaskTriggerInfoType.WeeklyTrigger, trigger.Type);
-        Assert.Equal(DayOfWeek.Sunday, trigger.DayOfWeek);
-        Assert.Equal(TimeSpan.FromHours(2).Ticks, trigger.TimeOfDayTicks);
-        Assert.Equal(TimeSpan.FromHours(4).Ticks, trigger.MaxRuntimeTicks);
+        Assert.Empty(Scan().GetDefaultTriggers());
         Assert.Empty(OptimiseTask().GetDefaultTriggers());
+        Assert.True(Scan().IsHidden);
+        Assert.True(OptimiseTask().IsHidden);
         Assert.Contains("Changes nothing", Scan().Description, StringComparison.Ordinal);
-        Assert.Contains("No scan needed first", OptimiseTask().Description, StringComparison.Ordinal);
+        Assert.Contains("Can't be undone", OptimiseTask().Description, StringComparison.Ordinal);
     }
 
     [Fact]

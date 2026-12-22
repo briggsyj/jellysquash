@@ -11,7 +11,8 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.Jellysquash.AutoOptimise;
 
 /// <summary>
-/// Queues one read-only scan after install, when no report exists yet (design D8).
+/// At startup, removes any saved schedule from the Jellysquash tasks and queues one
+/// read-only scan when no report exists yet.
 /// </summary>
 public sealed class StartupScan : IHostedService, IDisposable
 {
@@ -39,10 +40,7 @@ public sealed class StartupScan : IHostedService, IDisposable
     /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        if (!_store.Exists)
-        {
-            _ = Task.Run(() => QueueWhenReadyAsync(_stopping.Token), CancellationToken.None);
-        }
+        _ = Task.Run(() => QueueWhenReadyAsync(_stopping.Token), CancellationToken.None);
 
         return Task.CompletedTask;
     }
@@ -53,6 +51,22 @@ public sealed class StartupScan : IHostedService, IDisposable
     /// <inheritdoc />
     public void Dispose() => _stopping.Dispose();
 
+    /// <summary>
+    /// Removes any schedule saved for Jellysquash's tasks, such as 0.2's weekly scan:
+    /// they now run only from the Jellysquash page.
+    /// </summary>
+    internal void RemoveSchedules()
+    {
+        foreach (var worker in _taskManager.ScheduledTasks.Where(t => t.ScheduledTask.Key is ScanArtworkTask.TaskKey or OptimiseArtworkTask.TaskKey or RedownloadArtworkTask.TaskKey))
+        {
+            if (worker.Triggers.Count > 0)
+            {
+                _logger.LogInformation("Jellysquash: removing the schedule from {Task}", worker.Name);
+                worker.Triggers = [];
+            }
+        }
+    }
+
     internal async Task QueueWhenReadyAsync(CancellationToken cancellationToken)
     {
         try
@@ -61,15 +75,15 @@ public sealed class StartupScan : IHostedService, IDisposable
             for (var i = 0; i < 20; i++)
             {
                 await Task.Delay(Delay, cancellationToken).ConfigureAwait(false);
-                if (_store.Exists)
-                {
-                    return;
-                }
-
                 if (_taskManager.ScheduledTasks.Any(t => t.ScheduledTask.Key == ScanArtworkTask.TaskKey))
                 {
-                    _logger.LogInformation("Jellysquash: no scan yet, running Scan artwork once");
-                    _taskManager.QueueIfNotRunning<ScanArtworkTask>();
+                    RemoveSchedules();
+                    if (!_store.Exists)
+                    {
+                        _logger.LogInformation("Jellysquash: no scan yet, running Scan artwork once");
+                        _taskManager.QueueIfNotRunning<ScanArtworkTask>();
+                    }
+
                     return;
                 }
             }

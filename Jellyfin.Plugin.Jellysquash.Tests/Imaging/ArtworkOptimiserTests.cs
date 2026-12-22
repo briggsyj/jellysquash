@@ -16,7 +16,7 @@ public sealed class ArtworkOptimiserTests : IDisposable
 {
     private static readonly DateTime Modified = new(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
     private readonly TempDir _dir = new();
-    private readonly PluginConfiguration _config = new();
+    private readonly PluginConfiguration _config = TestConfig.WithPreset();
     private readonly FakeRecords _records = new();
     private readonly ArtworkOptimiser _optimiser;
 

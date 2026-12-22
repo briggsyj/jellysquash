@@ -3,6 +3,9 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Jellyfin.Plugin.Jellysquash.Api;
+using Jellyfin.Plugin.Jellysquash.Configuration;
+using MediaBrowser.Model.Tasks;
+using NSubstitute;
 using Jellyfin.Plugin.Jellysquash.Imaging;
 using Jellyfin.Plugin.Jellysquash.Reporting;
 using Jellyfin.Plugin.Jellysquash.Rules;
@@ -20,10 +23,18 @@ public sealed class ReportApiTests : IDisposable
 
     private string Data => Path.Combine(_dir.Path, "data");
 
+    private JellysquashController Controller(ScanReportStore store, PluginConfiguration? config = null)
+    {
+        var tasks = Substitute.For<ITaskManager>();
+        tasks.ScheduledTasks.Returns([]);
+        config ??= new PluginConfiguration();
+        return new JellysquashController(store, new ActivityStore(() => Data), new ShrunkFiles(() => Data), new RedownloadReportStore(() => Data), tasks, new Jellyfin.Plugin.Jellysquash.Library.RedownloadScope(() => "/"), () => config);
+    }
+
     [Fact]
     public void Report_before_any_run_is_empty()
     {
-        var report = new JellysquashController(new ScanReportStore(() => Data), new ActivityStore(() => Data)).GetReport().Value!;
+        var report = Controller(new ScanReportStore(() => Data)).GetReport().Value!;
         Assert.Null(report.LastScan);
         Assert.Equal((0L, 0L, 0), (report.ImagesOptimised, report.BytesSaved, report.Failed));
         Assert.Empty(report.Recent);
@@ -47,7 +58,7 @@ public sealed class ReportApiTests : IDisposable
         activity.Flush();
 
         // A fresh store reads the saved file.
-        var report = new JellysquashController(store, new ActivityStore(() => Data)).GetReport().Value!;
+        var report = Controller(store).GetReport().Value!;
 
         Assert.Equal(1, report.LastScan!.ToOptimise);
         Assert.Equal((1L, 500_000L), (report.ImagesOptimised, report.BytesSaved));
@@ -84,12 +95,14 @@ public sealed class ReportApiTests : IDisposable
     [Fact]
     public void Info_lists_every_row_with_defaults()
     {
-        var info = new JellysquashController(new ScanReportStore(() => Data), new ActivityStore(() => Data)).GetInfo().Value!;
+        var info = Controller(new ScanReportStore(() => Data)).GetInfo().Value!;
         Assert.Equal(KindInfo.All.Count, info.Rows.Count);
         Assert.Equal(Math.Max(1, Environment.ProcessorCount / 2), info.AutomaticImagesAtOnce);
         var logo = info.Rows.Single(r => r.Kind == ArtworkKind.Logo);
         Assert.Equal([OutputFormat.Webp, OutputFormat.Png], logo.Formats);
-        Assert.Equal((800, 0, 150), (logo.Defaults.MaxWidth, logo.Defaults.MaxHeight, logo.Defaults.ShrinkOverKb));
+        Assert.Equal((1200, 0, 340), (logo.Defaults.MaxWidth, logo.Defaults.MaxHeight, logo.Defaults.ShrinkOverKb));
+        Assert.Equal(["Mobile", "1080p", "1440p", "4K"], info.Presets.Select(p => p.Name));
+        Assert.Equal("4K", info.DefaultPreset);
         var json = JsonSerializer.Serialize(info, JsonFile.Options);
         Assert.Contains("\"Webp\"", json, StringComparison.Ordinal);
     }
@@ -99,6 +112,44 @@ public sealed class ReportApiTests : IDisposable
     {
         var attribute = (AuthorizeAttribute)Attribute.GetCustomAttribute(typeof(JellysquashController), typeof(AuthorizeAttribute))!;
         Assert.Equal("RequiresElevation", attribute.Policy);
+    }
+
+    [Fact]
+    public void Report_is_out_of_date_after_the_limits_change()
+    {
+        var config = new PluginConfiguration();
+        var store = new ScanReportStore(() => Data);
+        store.Save(ScanReport.From([], "Scan artwork", false, DateTime.UtcNow) with { SettingsHash = config.SettingsHash() });
+        Assert.True(Controller(store, config).GetReport().Value!.ScanUpToDate);
+        config.Rules.First(r => r.Kind == ArtworkKind.Backdrop).MaxWidth = 1920;
+        Assert.False(Controller(store, config).GetReport().Value!.ScanUpToDate);
+    }
+
+    [Fact]
+    public void Run_starts_a_task_and_refuses_while_one_runs()
+    {
+        var scan = Substitute.For<IScheduledTaskWorker>();
+        var task = Substitute.For<IScheduledTask>();
+        task.Key.Returns(Jellyfin.Plugin.Jellysquash.Tasks.ScanArtworkTask.TaskKey);
+        scan.ScheduledTask.Returns(task);
+        scan.Name.Returns("Scan artwork");
+        scan.State.Returns(TaskState.Idle);
+        var tasks = Substitute.For<ITaskManager>();
+        tasks.ScheduledTasks.Returns([scan]);
+        var config = new PluginConfiguration();
+        var controller = new JellysquashController(new ScanReportStore(() => Data), new ActivityStore(() => Data), new ShrunkFiles(() => Data), new RedownloadReportStore(() => Data), tasks, new Jellyfin.Plugin.Jellysquash.Library.RedownloadScope(() => "/"), () => config);
+
+        Assert.IsType<Microsoft.AspNetCore.Mvc.NotFoundResult>(controller.Start("Nope"));
+        Assert.IsType<Microsoft.AspNetCore.Mvc.NoContentResult>(controller.Start("scan"));
+        tasks.Received(1).QueueScheduledTask(task, Arg.Any<TaskOptions>());
+
+        scan.State.Returns(TaskState.Running);
+        scan.CurrentProgress.Returns(42d);
+        Assert.IsType<Microsoft.AspNetCore.Mvc.ConflictResult>(controller.Start("Scan"));
+        var running = controller.GetReport().Value!.Running!;
+        Assert.Equal(("Scan", 42d), (running.Task, running.Progress));
+        controller.Stop();
+        tasks.Received(1).Cancel(scan);
     }
 }
 
