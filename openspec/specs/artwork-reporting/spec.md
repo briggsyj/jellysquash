@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change simplify-artwork-settings. Update Purpose after archive.
+Shows administrators what Jellysquash has done: space saved, recent work, and images that need a different picture.
 
 ## Requirements
 
