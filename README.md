@@ -26,7 +26,7 @@ Needs Jellyfin **12.4** or later.
 That's it. New artwork is now optimised as Jellyfin saves it, and a first scan runs on its
 own to show how much existing artwork can be saved.
 
-To optimise existing artwork, run **Dashboard → Scheduled tasks → Optimise artwork**.
+To optimise existing artwork, press **Optimise** on **Dashboard → Plugins → Jellysquash**.
 Back up your artwork first if you want to be able to go back.
 
 <details>
@@ -64,56 +64,74 @@ Every image goes through the same three steps:
 The original is only replaced when the new file is smaller. An image already within its
 limits, in its format and under its size is left alone.
 
-## Tasks
+## Scan, optimise and download again
 
-Both are under **Dashboard → Scheduled tasks → Jellysquash**.
+Everything runs from **Dashboard → Plugins → Jellysquash → Overview**, with progress and a
+Cancel button there. Nothing is listed under Scheduled tasks and nothing runs on a schedule.
 
-- **Scan artwork:** lists artwork over the limits and the space it would save. Changes
-  nothing. Runs weekly on Sunday at 02:00 and stops after 4 hours.
-- **Optimise artwork:** finds and fixes artwork over the limits in one pass. No scan needed
-  first. Has no schedule; run it when you like.
+- **Scan library:** shows how much artwork is over the limits and the space you would save,
+  by artwork type. Changes nothing. It runs once after install.
+- **Optimise:** replaces artwork over the limits with smaller copies, after a confirmation
+  with the scan's numbers. This can't be undone. If the limits changed since the last scan,
+  it asks you to scan first.
+- **Download again:** after you move to larger limits, Jellysquash scans the library and
+  offers to download artwork it shrank below them again from the metadata providers. Text
+  metadata is not changed. Only artwork in Jellyfin's metadata folder is downloaded again;
+  artwork stored next to your media files is left alone. Jellyfin doesn't record where an
+  image came from, so artwork you picked or uploaded yourself may be replaced with the
+  provider's first choice. Artwork shrunk before 0.3 has no record of its original size, so
+  images sitting exactly at an old limit are counted as an estimate.
 
-Both skip files that have not changed since they were last checked, so later runs are quick.
-Changing a setting makes the next run check the affected artwork again.
+Runs skip files that have not changed since they were last checked, so later runs are quick.
 
 ## Settings
 
-**Dashboard → Plugins → Jellysquash** shows the last scan, images that need attention (with
-a link to the item so you can pick a different image), space saved so far and recent
-activity. Below that:
+**Configuration** tab:
 
-- **Optimise new artwork automatically** (on). Covers images from metadata downloads, images
-  picked under **Edit images**, and uploads.
-- **Images processed at the same time.** Empty means 1 image per 2 CPU cores.
+- **Preset:** Mobile, 1080p, 1440p or 4K sets every row's size, quality and "Shrink if over".
+  **4K is the default**, because it removes the least detail. Sizes allow for apps that show
+  artwork large, such as Kodi. Change any value and the preset shows **Custom**. Picking a
+  preset or resetting asks first when you have custom values.
 - **Artwork limits**, one row per Jellyfin image type. An empty width or height follows the
-  image's shape.
+  image's shape. Saving lower limits asks whether to optimise the library now or only use
+  them for new artwork.
+- **Automatic** (on): optimises new artwork as Jellyfin saves it, including images picked
+  under **Edit images** and uploads.
+- **Images at once.** Empty means 1 image per 2 CPU cores.
 
-| Artwork | Format | Max size | Shrink if over |
-|---|---|---|---|
-| Primary · Movies, series | JPEG | 1000 × 1500 | 200 KB |
-| Primary · Episodes | JPEG | 1280 × 720 | 150 KB |
-| Primary · People | JPEG | 600 × 900 | 80 KB |
-| Primary · Music | JPEG | 1000 × 1000 | 200 KB |
-| Art | WebP | 800 wide | 150 KB |
-| Backdrop | JPEG | 2560 × 1440 | 500 KB |
-| Banner | JPEG | 1000 wide | 150 KB |
-| Logo | WebP | 800 wide | 150 KB |
-| Thumb | JPEG | 1280 × 720 | 150 KB |
-| Disc | WebP | 800 × 800 | 250 KB |
-| Box, BoxRear | JPEG | 1000 wide | 300 KB |
-| Screenshot, Menu | JPEG | 1280 wide | 200 KB |
-| Chapter | JPEG | 640 wide | 150 KB |
+Preset values (width and "Shrink if over"; quality 70 for all):
 
-Quality is 70 for every row. User profile pictures and anything in a `#recycle` folder are
-never touched. Chapter images keep their format.
+| Artwork | Mobile | 1080p | 1440p | 4K (default) |
+|---|---|---|---|---|
+| Primary · Movies, series | 600 · 100 KB | 800 · 150 KB | 1000 · 200 KB | 1400 · 390 KB |
+| Primary · Episodes | 960 · 100 KB | 1280 · 150 KB | 1280 · 150 KB | 1920 · 340 KB |
+| Primary · People | 400 · 50 KB | 500 · 60 KB | 600 · 80 KB | 800 · 140 KB |
+| Primary · Music | 600 · 100 KB | 800 · 150 KB | 1000 · 200 KB | 1400 · 390 KB |
+| Art (WebP) | 500 · 80 KB | 600 · 100 KB | 800 · 150 KB | 1000 · 230 KB |
+| Backdrop | 1280 · 200 KB | 1920 · 350 KB | 2560 · 500 KB | 3840 · 1100 KB |
+| Banner | 760 · 80 KB | 1000 · 150 KB | 1000 · 150 KB | 1500 · 340 KB |
+| Logo (WebP) | 500 · 80 KB | 600 · 100 KB | 800 · 150 KB | 1200 · 340 KB |
+| Thumb | 960 · 100 KB | 1280 · 150 KB | 1280 · 150 KB | 1920 · 340 KB |
+| Disc (WebP) | 500 · 120 KB | 600 · 180 KB | 800 · 250 KB | 1000 · 390 KB |
+| Box, BoxRear | 600 · 150 KB | 800 · 220 KB | 1000 · 300 KB | 1400 · 590 KB |
+| Screenshot, Menu | 960 · 120 KB | 1280 · 200 KB | 1280 · 200 KB | 1920 · 450 KB |
+| Chapter | 480 · 80 KB | 640 · 150 KB | 640 · 150 KB | 960 · 280 KB |
+
+JPEG is used unless a row says otherwise. User profile pictures and anything in a `#recycle`
+folder are never touched. Chapter images keep their format.
 
 **Advanced:** "Never shrink below (%)" (75) and "Replace only if smaller by (%)" (10).
 
 Each run logs one summary line in the Jellyfin log; per-file results are logged at debug level.
 
+## Upgrading from 0.2
+
+0.2's default limits are exactly the 1440p preset. If you never changed them, they move to
+4K on update; custom values are kept. The weekly scan schedule is removed.
+
 ## Upgrading from 0.1
 
-Settings from 0.1 are not carried over: 0.2 starts with the defaults above.
+Settings from 0.1 are not carried over: you start with the defaults above.
 
 ## Uninstall
 

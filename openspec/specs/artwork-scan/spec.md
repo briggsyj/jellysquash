@@ -9,12 +9,14 @@ changed.
 ## Requirements
 
 ### Requirement: Manual scan task
-The system SHALL provide a "Scan artwork" task under Dashboard > Scheduled
-Tasks, with no default triggers, that the administrator runs on demand.
+The system SHALL provide a "Scan artwork" task, hidden from Dashboard >
+Scheduled Tasks and with no triggers, that the administrator starts with
+"Scan library" on the plugin page's Overview tab, with progress and Cancel
+shown there.
 
 #### Scenario: Task listed
 - **WHEN** the plugin is installed
-- **THEN** "Scan artwork" appears under Scheduled Tasks with a Run button and no triggers
+- **THEN** "Scan artwork" does not appear under Scheduled Tasks, and "Scan library" on the plugin page starts it
 
 ### Requirement: Artwork covered
 The system SHALL examine every local image attached to a library item or
@@ -85,10 +87,22 @@ run check every file. Failed files SHALL be checked again.
 - **THEN** every poster is checked again
 
 ### Requirement: Default schedule
-"Scan artwork" SHALL have a default weekly trigger on Sunday at 02:00 with a
-4-hour limit. "Optimise artwork" SHALL have no default trigger. A scan SHALL
-run once after install when no scan report exists.
+Neither "Scan artwork" nor "Optimise artwork" SHALL have a schedule. Any
+schedule saved for them, such as 0.2's weekly scan, SHALL be removed at
+startup. A scan SHALL run once after install when no scan report exists.
 
 #### Scenario: Fresh install
 - **WHEN** the plugin starts for the first time
-- **THEN** a scan is queued and "Scan artwork" shows the weekly trigger
+- **THEN** a scan is queued and no Jellysquash task has a trigger
+
+#### Scenario: Update from 0.2
+- **WHEN** a server that had the weekly scan trigger starts with this version
+- **THEN** the trigger is removed
+
+### Requirement: Out-of-date report
+The scan report SHALL record the settings it was made with, and the page
+SHALL mark it out of date when the limits change.
+
+#### Scenario: Limits changed after a scan
+- **WHEN** the administrator saves new limits after a scan
+- **THEN** the Overview says the scan is out of date and Optimise asks for a new scan first

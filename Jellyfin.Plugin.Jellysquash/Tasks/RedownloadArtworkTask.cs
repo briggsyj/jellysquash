@@ -33,6 +33,7 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
     private readonly ActivityStore _activity;
     private readonly ShrunkFiles _shrunk;
     private readonly RedownloadReportStore _store;
+    private readonly RedownloadScope _scope;
     private readonly Func<PluginConfiguration> _config;
     private readonly ILogger<RedownloadArtworkTask> _logger;
 
@@ -46,6 +47,7 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
     /// <param name="activity">Activity store.</param>
     /// <param name="shrunk">Shrunk images.</param>
     /// <param name="store">Report store.</param>
+    /// <param name="scope">Which images can be downloaded again.</param>
     /// <param name="config">Settings.</param>
     /// <param name="logger">Logger.</param>
     public RedownloadArtworkTask(
@@ -56,6 +58,7 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
         ActivityStore activity,
         ShrunkFiles shrunk,
         RedownloadReportStore store,
+        RedownloadScope scope,
         Func<PluginConfiguration> config,
         ILogger<RedownloadArtworkTask> logger)
     {
@@ -66,6 +69,7 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
         _activity = activity;
         _shrunk = shrunk;
         _store = store;
+        _scope = scope;
         _config = config;
         _logger = logger;
     }
@@ -110,12 +114,24 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
         _ => null,
     };
 
+    /// <summary>Lists the images "Download artwork again" would handle.</summary>
+    /// <param name="shrunk">Shrunk images.</param>
+    /// <param name="scope">Which images can be downloaded again.</param>
+    /// <param name="config">Current settings.</param>
+    /// <returns>The candidates.</returns>
+    public static List<RedownloadCandidate> Candidates(ShrunkFiles shrunk, RedownloadScope scope, PluginConfiguration config)
+    {
+        ArgumentNullException.ThrowIfNull(shrunk);
+        ArgumentNullException.ThrowIfNull(scope);
+        return shrunk.Candidates(config).Where(c => ImageTypeOf(c.Entry.Kind) is not null && scope.Covers(c.Path)).ToList();
+    }
+
     /// <inheritdoc />
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(progress);
         var config = _config();
-        var candidates = _shrunk.Candidates(config).Where(c => ImageTypeOf(c.Entry.Kind) is not null).ToList();
+        var candidates = Candidates(_shrunk, _scope, config);
         var items = candidates.GroupBy(c => c.Entry.ItemId).ToList();
         int replaced = 0, kept = 0, failed = 0, done = 0;
         var cancelled = false;

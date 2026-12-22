@@ -73,11 +73,12 @@ public sealed class RedownloadTaskTests : IDisposable
         _config = new PluginConfiguration();
         shrunk.Record(posterCheck, new PluginConfiguration().GetRule(ArtworkKind.PrimaryVideo));
         Assert.Equal(2, shrunk.Candidates(_config).Count);
+        Assert.Empty(RedownloadArtworkTask.Candidates(shrunk, new RedownloadScope(() => "/elsewhere"), _config));
 
         // The provider sends a new 4K backdrop, and the same poster as before.
         var refresher = new FakeRefresher((item, types) => File.WriteAllBytes(backdrop, TestImages.Jpeg(3840, 2160, noise: 0)));
         var report = new RedownloadReportStore(() => Folder);
-        var task = new RedownloadArtworkTask(_library.Manager, refresher, optimiser, new CheckedFiles(() => Folder), activity, shrunk, report, () => _config, NullLogger<RedownloadArtworkTask>.Instance);
+        var task = new RedownloadArtworkTask(_library.Manager, refresher, optimiser, new CheckedFiles(() => Folder), activity, shrunk, report, new RedownloadScope(() => _dir.Path), () => _config, NullLogger<RedownloadArtworkTask>.Instance);
 
         await task.ExecuteAsync(new SyncProgress(_ => { }), CancellationToken.None);
 
@@ -92,5 +93,14 @@ public sealed class RedownloadTaskTests : IDisposable
         Assert.True(task.IsHidden);
         Assert.Equal(ImageType.Primary, RedownloadArtworkTask.ImageTypeOf(ArtworkKind.PrimaryPerson));
         Assert.Null(RedownloadArtworkTask.ImageTypeOf(ArtworkKind.Chapter));
+    }
+
+    [Fact]
+    public void Only_images_in_the_metadata_folder_can_be_downloaded_again()
+    {
+        var scope = new RedownloadScope(() => "/config/metadata");
+        Assert.True(scope.Covers("/config/metadata/library/ab/abc/backdrop.jpg"));
+        Assert.False(scope.Covers("/media/Movies/Ray Gunn (2026)/backdrop.jpg"));
+        Assert.False(scope.Covers("/config/metadata-old/x.jpg"));
     }
 }

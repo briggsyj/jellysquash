@@ -8,6 +8,9 @@
     <div id="JellysquashConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select">
         <style>
             #JellysquashConfigPage .content-primary { max-width: 1400px; }
+            #JellysquashConfigPage [hidden] { display: none !important; }
+            #JellysquashConfigPage #JellysquashConfigForm { max-width: none; }
+            #JellysquashConfigPage .jsq-dialog p { margin: 0; }
             #JellysquashConfigPage .jsq-muted { color: rgba(255,255,255,.6); }
             #JellysquashConfigPage .jsq-small { font-size: .9em; }
             #JellysquashConfigPage .jsq-tabs { display: flex; gap: .3em; border-bottom: 1px solid rgba(255,255,255,.15); margin: 1em 0 1.5em; }
@@ -97,7 +100,7 @@
                                 <div class="jsq-tile"><span class="jsq-muted">Space to save</span><b id="jsqSaving">-</b><span id="jsqSizeNow" class="jsq-muted jsq-small"></span></div>
                                 <div class="jsq-tile"><span class="jsq-muted">Couldn't be read</span><b id="jsqScanFailed">-</b><span class="jsq-muted jsq-small">Listed in the Jellyfin log</span></div>
                             </div>
-                            <div class="jsq-scroll" style="margin-top:.8em">
+                            <div class="jsq-scroll" id="jsqKindTable" style="margin-top:.8em">
                                 <table class="jsq-table">
                                     <thead><tr><th>Artwork</th><th>Over the limits</th><th>Now</th><th>After</th><th>Saving</th></tr></thead>
                                     <tbody id="jsqKindRows"></tbody>
@@ -529,6 +532,10 @@
                         });
                         return;
                     }
+                    if (!scan.ToOptimise) {
+                        dialog('Nothing to optimise', 'The last scan found no artwork over the limits.', [{ text: 'OK', value: 'ok', primary: true }]);
+                        return;
+                    }
                     dialog('Optimise ' + plural(scan.ToOptimise, 'image') + '?',
                         'The last scan found ' + plural(scan.ToOptimise, 'image') + ' over the limits, saving about ' + mb(Math.max(0, scan.Bytes - scan.EstimatedBytes)) + '. They are replaced with smaller copies. This can\'t be undone.',
                         [{ text: 'Cancel', value: 'cancel' }, { text: 'Optimise', value: 'ok', danger: true }]).then(function (choice) {
@@ -545,7 +552,7 @@
                         li.appendChild(el('span', String(r.Kinds[k])));
                         list.appendChild(li);
                     });
-                    var parts = ['These were shrunk below the current limits. Jellyfin downloads them again from the metadata providers, and they are optimised to the current limits. Text metadata is not changed.', list];
+                    var parts = ['These were shrunk below the current limits. Jellyfin downloads them again from the metadata providers, and they are optimised to the current limits. Text metadata is not changed. Artwork stored next to your media files is left alone.', list];
                     if (r.Estimated > 0) {
                         parts.push(plural(r.Estimated, 'image') + ' are an estimate: artwork shrunk before this version has no record, so images sitting exactly at an old limit are counted.');
                     }
@@ -618,6 +625,7 @@
                             tr.appendChild(cell);
                             body.appendChild(tr);
                         });
+                        $('#jsqKindTable').hidden = !body.children.length;
                     }
                     var opt = $('#jsqOptimiseLabel');
                     opt.textContent = scan && data.ScanUpToDate && scan.ToOptimise > 0 ? 'Optimise ' + plural(scan.ToOptimise, 'image') + '\u2026' : 'Optimise library\u2026';

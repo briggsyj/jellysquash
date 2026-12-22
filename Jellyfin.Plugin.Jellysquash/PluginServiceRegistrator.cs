@@ -28,6 +28,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ArtworkEnumerator>();
         serviceCollection.AddSingleton<ArtworkRunner>();
         serviceCollection.AddSingleton<IImageRefresher, ProviderImageRefresher>();
+        serviceCollection.AddSingleton(sp => new RedownloadScope(() => sp.GetRequiredService<IServerApplicationPaths>().InternalMetadataPath));
         serviceCollection.AddSingleton(sp => new ScanReportStore(DataFolder(sp)));
         serviceCollection.AddSingleton(sp => new CheckedFiles(DataFolder(sp)));
         serviceCollection.AddSingleton(sp => new ActivityStore(DataFolder(sp)));

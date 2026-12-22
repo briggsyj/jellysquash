@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net.Mime;
 using Jellyfin.Plugin.Jellysquash.Configuration;
+using Jellyfin.Plugin.Jellysquash.Library;
 using Jellyfin.Plugin.Jellysquash.Reporting;
 using Jellyfin.Plugin.Jellysquash.Rules;
 using Jellyfin.Plugin.Jellysquash.Tasks;
@@ -77,6 +78,7 @@ public class JellysquashController : ControllerBase
     private readonly ShrunkFiles _shrunk;
     private readonly RedownloadReportStore _redownload;
     private readonly ITaskManager _taskManager;
+    private readonly RedownloadScope _scope;
     private readonly Func<PluginConfiguration> _config;
 
     /// <summary>
@@ -87,14 +89,16 @@ public class JellysquashController : ControllerBase
     /// <param name="shrunk">Shrunk images.</param>
     /// <param name="redownload">Last re-download report.</param>
     /// <param name="taskManager">Task manager.</param>
+    /// <param name="scope">Which images can be downloaded again.</param>
     /// <param name="config">Settings.</param>
-    public JellysquashController(ScanReportStore store, ActivityStore activity, ShrunkFiles shrunk, RedownloadReportStore redownload, ITaskManager taskManager, Func<PluginConfiguration> config)
+    public JellysquashController(ScanReportStore store, ActivityStore activity, ShrunkFiles shrunk, RedownloadReportStore redownload, ITaskManager taskManager, RedownloadScope scope, Func<PluginConfiguration> config)
     {
         _store = store;
         _activity = activity;
         _shrunk = shrunk;
         _redownload = redownload;
         _taskManager = taskManager;
+        _scope = scope;
         _config = config;
     }
 
@@ -110,7 +114,7 @@ public class JellysquashController : ControllerBase
         var attention = data.NeedsAttention.Values.OrderByDescending(a => a.TimeUtc).ToList();
         var config = _config();
         var scan = _store.Load();
-        var candidates = _shrunk.Candidates(config).Where(c => RedownloadArtworkTask.ImageTypeOf(c.Entry.Kind) is not null).ToList();
+        var candidates = RedownloadArtworkTask.Candidates(_shrunk, _scope, config);
         return new ActivityReport(
             scan,
             data.ImagesOptimised,
