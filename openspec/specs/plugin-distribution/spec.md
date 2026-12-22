@@ -17,14 +17,18 @@ line "Copyright (c) 2026 briggsyj".
 - **THEN** GitHub detects and shows the licence as MIT
 
 ### Requirement: README
-The repository SHALL have a `README.md` with badges (CI status, latest release,
-licence, supported Jellyfin version), a description of what the plugin does,
-install steps using the repository URL, the settings, how to build from source,
-and how to contribute.
+The repository SHALL have a `README.md` with badges, a short description,
+simple install steps using the repository URL, a plain statement of the
+output formats, how the scan and optimise tasks and automatic optimising work,
+the settings, how to build from source, and how to contribute.
 
 #### Scenario: New user installs
 - **WHEN** a Jellyfin admin follows the README's install steps
 - **THEN** they can add the repository, install Jellysquash and find its tasks and settings
+
+#### Scenario: Output format
+- **WHEN** a reader wants to know what format files end up in
+- **THEN** the README states that JPEG stays JPEG and PNG becomes WebP by default, and that transparency is never lost
 
 ### Requirement: Continuous integration
 Every push and pull request SHALL build the plugin in Release mode and run the
