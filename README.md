@@ -184,7 +184,15 @@ Releases start when a **GitHub Release is published**. Don't push tags with git.
    The release notes become the changelog. If the notes are empty, the commit subjects since
    the previous tag are used.
 
-Running the workflow by hand only builds the zip and publishes nothing. Never move or reuse a
+**From CI (also how Claude releases).** Start the **Release Plugin** workflow on `main` with a
+version. It builds and tests first, then publishes the release at that commit and carries on
+as in step 3. It refuses a tag that already exists:
+```bash
+gh api -X POST repos/briggsyj/jellysquash/actions/workflows/release.yml/dispatches \
+  -f ref=main -f 'inputs[version]=0.3.1' -f 'inputs[notes]=- What changed'
+```
+
+Running the workflow without a version only builds the zip and publishes nothing. Never move or reuse a
 tag, and never edit `gh-pages` by hand. If a release fails, fix it and release a new patch version.
 
 ## Licence

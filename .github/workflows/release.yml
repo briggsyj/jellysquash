@@ -3,11 +3,25 @@ name: Release Plugin
 # A release starts when a GitHub Release is published (UI or Releases API), which
 # creates its tag on GitHub's side. This workflow builds the zip, attaches the zip,
 # its .md5sum and meta.json to the release and, for non-pre-releases, adds the
-# version to manifest.json on gh-pages. Run it by hand to build only.
+# version to manifest.json on gh-pages.
+#
+# It can also be started by hand or through the API (workflow_dispatch) from main.
+# With a version, it builds and tests first, then publishes the GitHub Release for
+# that version at the commit it built, and carries on as above. It refuses a tag that
+# already exists. Without a version it only builds.
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, like 0.3.1. Leave empty to build only."
+        required: false
+        default: ""
+      notes:
+        description: "Release notes (Markdown). Empty uses the commit subjects since the last release."
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -21,12 +35,25 @@ jobs:
     name: Build, attach and update manifest
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ github.event.release.tag_name }}
+      TAG: ${{ github.event.release.tag_name || (inputs.version != '' && format('v{0}', inputs.version)) || '' }}
+      PUBLISH: ${{ github.event_name == 'release' || inputs.version != '' }}
+      CREATE: ${{ github.event_name == 'workflow_dispatch' && inputs.version != '' }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Check the new release
+        # A release from a dispatch must come from main and must not re-use a tag.
+        if: env.CREATE == 'true'
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Releases are made from main, not $GITHUB_REF"; exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "::error::Tag $TAG already exists. Release a new version instead."; exit 1
+          fi
 
       - name: Version from tag
         id: version
@@ -52,15 +79,16 @@ jobs:
       - name: Changelog
         # The release notes, or the commit subjects since the previous tag when they are empty.
         env:
-          NOTES: ${{ github.event.release.body }}
+          NOTES: ${{ github.event.release.body || inputs.notes }}
         run: |
           mkdir -p artifacts
+          if [ "$CREATE" = "true" ]; then end=HEAD; else end="$TAG"; fi
           if [ -n "$(echo "$NOTES" | tr -d '[:space:]')" ]; then
             printf '%s\n' "$NOTES" > artifacts/changelog.md
           elif [ -n "$TAG" ]; then
-            previous=$(git describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true)
+            previous=$(git describe --tags --abbrev=0 "$end^" 2>/dev/null || true)
             if [ -n "$previous" ]; then
-              git log --no-merges --pretty='- %s' "$previous..$TAG" > artifacts/changelog.md
+              git log --no-merges --pretty='- %s' "$previous..$end" > artifacts/changelog.md
             else
               echo "- First release" > artifacts/changelog.md
             fi
@@ -85,21 +113,29 @@ jobs:
           ls -l artifacts/dist
 
       - name: Build only
-        if: github.event_name != 'release'
+        if: env.PUBLISH != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: jellysquash-test-build
           path: artifacts/dist
 
+      - name: Publish the release
+        # Only after the build and tests passed, at the commit that was built.
+        if: env.CREATE == 'true'
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases" \
+            -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" -f name="$TAG" \
+            -f body="$(cat artifacts/changelog.md)" -F prerelease=false --jq .html_url
+
       - name: Attach to the release
-        if: github.event_name == 'release'
+        if: env.PUBLISH == 'true'
         run: |
           zip="${{ steps.package.outputs.zip }}"
           gh release upload "$TAG" "$zip" "$zip.md5sum" "${zip%.zip}.meta.json" --clobber
 
       - name: Update manifest on gh-pages
         # Pre-releases get their zip on the release but never reach the catalogue.
-        if: github.event_name == 'release' && !github.event.release.prerelease
+        if: env.PUBLISH == 'true' && !github.event.release.prerelease
         run: |
           if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
             git fetch origin gh-pages
