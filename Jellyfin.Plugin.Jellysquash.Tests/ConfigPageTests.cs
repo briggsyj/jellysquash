@@ -63,7 +63,7 @@ public class ConfigPageTests
     public void Sections_are_in_the_agreed_order()
     {
         var html = Html();
-        string[] order = ["Overview", "Configuration", "Saved so far", "Needs attention", "Scan and optimise", "Recent activity", "Preset", "Artwork limits", "Automatic", "Images at once", "Advanced"];
+        string[] order = ["Overview", "Configuration", "Library is smaller by", "Needs attention", "Scan and optimise", "Recent activity", "Preset", "Artwork limits", "Automatic", "Images at once", "Advanced"];
         var positions = order.Select(t => html.IndexOf(">" + t + "<", System.StringComparison.Ordinal)).ToList();
         Assert.DoesNotContain(-1, positions);
         Assert.Equal(positions.Order(), positions);

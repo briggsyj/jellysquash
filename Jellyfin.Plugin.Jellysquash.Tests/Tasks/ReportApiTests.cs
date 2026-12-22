@@ -168,3 +168,42 @@ public sealed class LegacyReportTests : IDisposable
         Assert.False(store.Exists);
     }
 }
+
+public sealed class LibrarySavingTests : IDisposable
+{
+    private readonly TempDir _dir = new();
+
+    public void Dispose() => _dir.Dispose();
+
+    [Fact]
+    public void Library_saving_counts_each_file_once_against_its_first_original()
+    {
+        var file = Path.Combine(_dir.Path, "backdrop.jpg");
+        File.WriteAllBytes(file, [1]);
+        var activity = new ActivityStore(() => _dir.Path);
+        var image = new ArtworkImage(file, ArtworkKind.Backdrop);
+
+        // Shrunk at 4K, then again at 1080p: the library saves 1000 - 200, not (1000 - 500) + (500 - 200) twice over.
+        activity.Record(new FileResult(image, FileOutcome.Optimised, OriginalBytes: 1000, NewBytes: 500), ProcessedBy.Automatic);
+        activity.Record(new FileResult(image, FileOutcome.Optimised, OriginalBytes: 500, NewBytes: 200), ProcessedBy.OptimiseTask);
+        var data = activity.Snapshot();
+        Assert.Equal((800L, 1L), (data.LibraryBytesSaved, data.LibraryImages));
+
+        // Downloaded again: the old saving goes; the new copy counts against the new download.
+        activity.Forget(file);
+        activity.Record(new FileResult(image, FileOutcome.Optimised, OriginalBytes: 3000, NewBytes: 900), ProcessedBy.Redownload);
+        Assert.Equal(2100L, activity.Snapshot().LibraryBytesSaved);
+
+        // A deleted file no longer counts.
+        File.Delete(file);
+        Assert.Equal((0L, 0L), (activity.Snapshot().LibraryBytesSaved, activity.Snapshot().LibraryImages));
+    }
+
+    [Fact]
+    public void Totals_from_0_3_are_kept_as_they_are()
+    {
+        File.WriteAllText(Path.Combine(_dir.Path, ActivityStore.FileName), "{\"ImagesOptimised\":5,\"BytesSaved\":12345,\"Recent\":[],\"NeedsAttention\":{}}");
+        var data = new ActivityStore(() => _dir.Path).Snapshot();
+        Assert.Equal((12345L, 5L), (data.LibraryBytesSaved, data.LibraryImages));
+    }
+}
