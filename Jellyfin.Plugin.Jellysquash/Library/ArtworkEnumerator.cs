@@ -4,13 +4,15 @@ using System.Threading;
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.Jellysquash.Imaging;
+using Jellyfin.Plugin.Jellysquash.Rules;
+using MediaBrowser.Controller.Chapters;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 
 namespace Jellyfin.Plugin.Jellysquash.Library;
 
 /// <summary>
-/// Lists every local artwork file known to the library, with its image type (design D10).
+/// Lists every local artwork file known to the library, with its settings row.
 /// </summary>
 public class ArtworkEnumerator
 {
@@ -18,14 +20,17 @@ public class ArtworkEnumerator
     public const int BatchSize = 500;
 
     private readonly ILibraryManager _libraryManager;
+    private readonly IChapterManager _chapterManager;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ArtworkEnumerator"/> class.
     /// </summary>
     /// <param name="libraryManager">Jellyfin library manager.</param>
-    public ArtworkEnumerator(ILibraryManager libraryManager)
+    /// <param name="chapterManager">Jellyfin chapter manager.</param>
+    public ArtworkEnumerator(ILibraryManager libraryManager, IChapterManager chapterManager)
     {
         _libraryManager = libraryManager;
+        _chapterManager = chapterManager;
     }
 
     /// <summary>Counts the items that will be enumerated (for progress).</summary>
@@ -52,7 +57,7 @@ public class ArtworkEnumerator
                 var items = _libraryManager.GetItemList(query);
                 foreach (var item in items)
                 {
-                    foreach (var image in ImagesOf(item))
+                    foreach (var image in ImagesOf(item, _chapterManager))
                     {
                         if (seen.Add(image.Path))
                         {
@@ -74,27 +79,45 @@ public class ArtworkEnumerator
     }
 
     /// <summary>
-    /// The local, optimisable images of one item. Remote URLs, recycle-bin paths and temp files are left out.
+    /// The local, optimisable images of one item, and its chapter images when
+    /// <paramref name="chapters"/> is given. Remote URLs, recycle-bin paths, temp files
+    /// and Profile images are left out.
     /// </summary>
     /// <param name="item">The item.</param>
+    /// <param name="chapters">Chapter manager, or <c>null</c> to leave chapters out.</param>
     /// <returns>Its images.</returns>
-    public static IEnumerable<ArtworkImage> ImagesOf(BaseItem item)
+    public static IEnumerable<ArtworkImage> ImagesOf(BaseItem item, IChapterManager? chapters = null)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var isPerson = item is Person;
+        var itemKind = item.GetBaseItemKind();
+        var name = item.Name ?? string.Empty;
         foreach (var info in item.ImageInfos ?? [])
         {
-            if (string.IsNullOrEmpty(info.Path)
-                || PathRules.IsRemote(info.Path)
-                || PathRules.IsInRecycleBin(info.Path)
-                || PathRules.IsTempFile(info.Path))
+            if (!IsLocal(info.Path) || KindClassifier.Classify(info.Type, itemKind) is not { } kind)
             {
                 continue;
             }
 
-            yield return new ArtworkImage(info.Path, info.Type, isPerson);
+            yield return new ArtworkImage(info.Path, kind, item.Id, name);
+        }
+
+        if (chapters is null || item is not Video)
+        {
+            yield break;
+        }
+
+        var list = chapters.GetChapters(item.Id);
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (list[i].ImagePath is { } chapterPath && IsLocal(chapterPath))
+            {
+                yield return new ArtworkImage(chapterPath, ArtworkKind.Chapter, item.Id, name, i);
+            }
         }
     }
+
+    private static bool IsLocal(string? path)
+        => !string.IsNullOrEmpty(path) && !PathRules.IsRemote(path) && !PathRules.IsInRecycleBin(path) && !PathRules.IsTempFile(path);
 
     private static InternalItemsQuery ItemsQuery() => new()
     {

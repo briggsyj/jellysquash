@@ -5,19 +5,24 @@ using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Jellysquash.Configuration;
 using Jellyfin.Plugin.Jellysquash.Imaging;
+using Jellyfin.Plugin.Jellysquash.Reporting;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.Jellysquash.Tasks;
 
 /// <summary>
-/// "Scan artwork": reports oversized artwork without changing anything.
+/// "Scan artwork": reports artwork over the limits without changing anything.
 /// </summary>
 public class ScanArtworkTask : IScheduledTask
 {
+    /// <summary>The task's key.</summary>
+    public const string TaskKey = "JellysquashScanArtwork";
+
     private readonly ArtworkRunner _runner;
     private readonly ArtworkOptimiser _optimiser;
     private readonly ScanReportStore _store;
+    private readonly ActivityStore _activity;
     private readonly Func<PluginConfiguration> _config;
     private readonly ILogger<ScanArtworkTask> _logger;
 
@@ -27,13 +32,15 @@ public class ScanArtworkTask : IScheduledTask
     /// <param name="runner">Runner.</param>
     /// <param name="optimiser">Optimiser (used read-only).</param>
     /// <param name="store">Report store.</param>
+    /// <param name="activity">Activity store.</param>
     /// <param name="config">Settings.</param>
     /// <param name="logger">Logger.</param>
-    public ScanArtworkTask(ArtworkRunner runner, ArtworkOptimiser optimiser, ScanReportStore store, Func<PluginConfiguration> config, ILogger<ScanArtworkTask> logger)
+    public ScanArtworkTask(ArtworkRunner runner, ArtworkOptimiser optimiser, ScanReportStore store, ActivityStore activity, Func<PluginConfiguration> config, ILogger<ScanArtworkTask> logger)
     {
         _runner = runner;
         _optimiser = optimiser;
         _store = store;
+        _activity = activity;
         _config = config;
         _logger = logger;
     }
@@ -42,16 +49,13 @@ public class ScanArtworkTask : IScheduledTask
     public string Name => "Scan artwork";
 
     /// <inheritdoc />
-    public string Key => "JellysquashScanArtwork";
+    public string Key => TaskKey;
 
     /// <inheritdoc />
-    public string Description => "Lists artwork over the Jellysquash size limits and the estimated saving. Changes nothing.";
+    public string Description => "Lists artwork over the limits and the space it would save. Changes nothing.";
 
     /// <inheritdoc />
     public string Category => "Jellysquash";
-
-    /// <summary>Gets the report from the most recent run in this process.</summary>
-    public ScanReport? LastReport { get; private set; }
 
     /// <inheritdoc />
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
@@ -60,7 +64,16 @@ public class ScanArtworkTask : IScheduledTask
         var cancelled = false;
         try
         {
-            await _runner.RunAsync((image, _) => _optimiser.Examine(image), results.Add, _config().EffectiveParallelism, progress, cancellationToken).ConfigureAwait(false);
+            await _runner.RunAsync(
+                (image, _) => _optimiser.Examine(image),
+                r =>
+                {
+                    results.Add(r);
+                    _activity.Record(r, ProcessedBy.ScanTask);
+                },
+                _config().EffectiveImagesAtOnce,
+                progress,
+                cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -69,13 +82,23 @@ public class ScanArtworkTask : IScheduledTask
         }
         finally
         {
-            var report = ScanReport.From(results, cancelled, DateTime.UtcNow);
-            LastReport = report;
+            var report = ScanReport.From(results, Name, cancelled, DateTime.UtcNow);
             _store.Save(report);
+            _activity.Flush();
             _logger.LogInformation("{Summary}", report.Describe());
         }
     }
 
-    /// <inheritdoc />
-    public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() => [];
+    /// <summary>Weekly, Sunday 02:00, stopping after 4 hours (design D8).</summary>
+    /// <returns>The default trigger.</returns>
+    public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() =>
+    [
+        new TaskTriggerInfo
+        {
+            Type = TaskTriggerInfoType.WeeklyTrigger,
+            DayOfWeek = DayOfWeek.Sunday,
+            TimeOfDayTicks = TimeSpan.FromHours(2).Ticks,
+            MaxRuntimeTicks = TimeSpan.FromHours(4).Ticks,
+        },
+    ];
 }

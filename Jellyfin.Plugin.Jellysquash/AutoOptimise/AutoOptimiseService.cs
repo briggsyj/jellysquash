@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Jellyfin.Plugin.Jellysquash.Configuration;
 using Jellyfin.Plugin.Jellysquash.Imaging;
 using Jellyfin.Plugin.Jellysquash.Library;
+using Jellyfin.Plugin.Jellysquash.Reporting;
 using MediaBrowser.Controller.Library;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -27,18 +28,48 @@ public sealed class AutoOptimiseService : IHostedService, IDisposable
     /// </summary>
     /// <param name="libraryManager">Library manager.</param>
     /// <param name="optimiser">Optimiser.</param>
+    /// <param name="checkedFiles">Files already checked.</param>
+    /// <param name="activity">Activity store.</param>
     /// <param name="config">Settings.</param>
     /// <param name="logger">Logger.</param>
-    public AutoOptimiseService(ILibraryManager libraryManager, ArtworkOptimiser optimiser, Func<PluginConfiguration> config, ILogger<AutoOptimiseService> logger)
+    public AutoOptimiseService(
+        ILibraryManager libraryManager,
+        ArtworkOptimiser optimiser,
+        CheckedFiles checkedFiles,
+        ActivityStore activity,
+        Func<PluginConfiguration> config,
+        ILogger<AutoOptimiseService> logger)
     {
         ArgumentNullException.ThrowIfNull(optimiser);
+        ArgumentNullException.ThrowIfNull(checkedFiles);
+        ArgumentNullException.ThrowIfNull(activity);
         _libraryManager = libraryManager;
         _config = config;
         _logger = logger;
         _queue = new OptimiseQueue(
-            (image, token) => _config().AutoOptimise
-                ? optimiser.Optimise(image, token)
-                : new FileResult(image.Path, Rules.ImageCategory.Excluded, FileOutcome.Excluded),
+            (image, token) =>
+            {
+                if (!_config().AutoOptimise)
+                {
+                    return new FileResult(image, FileOutcome.Excluded);
+                }
+
+                var hash = optimiser.RuleFor(image.Kind).Hash;
+                if (checkedFiles.IsUnchanged(image.Path, hash))
+                {
+                    return new FileResult(image, FileOutcome.Unchanged);
+                }
+
+                var result = optimiser.Optimise(image, token);
+                checkedFiles.Record(result, hash);
+                activity.Record(result, ProcessedBy.Automatic);
+                return result;
+            },
+            () =>
+            {
+                checkedFiles.Flush();
+                activity.Flush();
+            },
             logger);
     }
 

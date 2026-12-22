@@ -35,7 +35,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public override string Name => "Jellysquash";
 
     /// <inheritdoc />
-    public override string Description => "Resizes and re-compresses oversized artwork so library pages load fast.";
+    public override string Description => "Makes artwork smaller so pages load faster.";
 
     /// <inheritdoc />
     public override Guid Id => Guid.Parse(PluginGuid, CultureInfo.InvariantCulture);

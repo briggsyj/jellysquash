@@ -3,76 +3,148 @@ using System;
 namespace Jellyfin.Plugin.Jellysquash.Rules;
 
 /// <summary>
-/// Works out the target size for an image (design D6).
+/// Size maths: boxes from ratios, fitting and shrink steps (design D2, D4).
 /// </summary>
 public static class SizePlanner
 {
+    /// <summary>Most extra resizes after the first save.</summary>
+    public const int MaxShrinkAttempts = 3;
+
     /// <summary>
-    /// Plans the change for an image of the given size under a rule. Never upscales.
+    /// Works out a row's box. An empty side follows the row's ratio, or has no limit.
     /// </summary>
-    /// <param name="rule">The category's rule.</param>
-    /// <param name="width">Actual width.</param>
-    /// <param name="height">Actual height.</param>
-    /// <returns>The plan.</returns>
-    public static SizePlan Plan(SizingRule rule, int width, int height)
+    /// <param name="info">The row.</param>
+    /// <param name="maxWidth">Set width, or 0 when empty.</param>
+    /// <param name="maxHeight">Set height, or 0 when empty.</param>
+    /// <returns>Width and height; 0 means no limit.</returns>
+    public static (int Width, int Height) Box(KindInfo info, int maxWidth, int maxHeight)
     {
-        ArgumentNullException.ThrowIfNull(rule);
-        if (width <= 0 || height <= 0)
+        ArgumentNullException.ThrowIfNull(info);
+        if (!info.HasRatio)
         {
-            return new SizePlan(SizeAction.Skip, width, height);
+            return (maxWidth, maxHeight);
         }
 
-        var scale = Math.Min(1d, (double)rule.MaxWidth / width);
-        if (rule.MaxHeight > 0)
+        if (maxWidth > 0 && maxHeight <= 0)
         {
-            scale = Math.Min(scale, (double)rule.MaxHeight / height);
+            return (maxWidth, Round((double)maxWidth * info.RatioHeight / info.RatioWidth));
+        }
+
+        if (maxHeight > 0 && maxWidth <= 0)
+        {
+            return (Round((double)maxHeight * info.RatioWidth / info.RatioHeight), maxHeight);
+        }
+
+        return (maxWidth, maxHeight);
+    }
+
+    /// <summary>
+    /// Fits an image inside a box, keeping its shape. Never enlarges.
+    /// </summary>
+    /// <param name="boxWidth">Box width, 0 for no limit.</param>
+    /// <param name="boxHeight">Box height, 0 for no limit.</param>
+    /// <param name="width">Image width.</param>
+    /// <param name="height">Image height.</param>
+    /// <returns>The fitted size, equal to the image size when it already fits.</returns>
+    public static (int Width, int Height) Fit(int boxWidth, int boxHeight, int width, int height)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            return (width, height);
+        }
+
+        var scale = 1d;
+        if (boxWidth > 0)
+        {
+            scale = Math.Min(scale, (double)boxWidth / width);
+        }
+
+        if (boxHeight > 0)
+        {
+            scale = Math.Min(scale, (double)boxHeight / height);
         }
 
         if (scale >= 1d)
         {
-            return new SizePlan(rule.RecompressWithinLimits ? SizeAction.Recompress : SizeAction.Skip, width, height);
+            return (width, height);
         }
 
-        var targetWidth = Math.Max(1, (int)Math.Round(width * scale, MidpointRounding.AwayFromZero));
-        var targetHeight = Math.Max(1, (int)Math.Round(height * scale, MidpointRounding.AwayFromZero));
+        var w = Math.Max(1, Round(width * scale));
+        var h = Math.Max(1, Round(height * scale));
 
         // Rounding must never push a side past its limit.
-        targetWidth = Math.Min(targetWidth, rule.MaxWidth);
-        if (rule.MaxHeight > 0)
+        if (boxWidth > 0)
         {
-            targetHeight = Math.Min(targetHeight, rule.MaxHeight);
+            w = Math.Min(w, boxWidth);
         }
 
-        if (targetWidth >= width && targetHeight >= height)
+        if (boxHeight > 0)
         {
-            return new SizePlan(rule.RecompressWithinLimits ? SizeAction.Recompress : SizeAction.Skip, width, height);
+            h = Math.Min(h, boxHeight);
         }
 
-        return new SizePlan(SizeAction.Resize, targetWidth, targetHeight);
+        return (w, h);
+    }
+
+    /// <summary>The smallest size a shrink may reach: <paramref name="minScalePercent"/> of the fitted size.</summary>
+    /// <param name="fitWidth">Fitted width.</param>
+    /// <param name="fitHeight">Fitted height.</param>
+    /// <param name="minScalePercent">Never shrink below (%).</param>
+    /// <returns>The floor size.</returns>
+    public static (int Width, int Height) Floor(int fitWidth, int fitHeight, int minScalePercent)
+        => (Math.Max(1, Round(fitWidth * minScalePercent / 100d)), Math.Max(1, Round(fitHeight * minScalePercent / 100d)));
+
+    /// <summary>
+    /// The next, smaller size to try when a file is over its target. Takes big steps: the
+    /// pixel count is scaled by target / size with a 5% margin. The last attempt goes to the floor.
+    /// </summary>
+    /// <param name="width">Current width.</param>
+    /// <param name="height">Current height.</param>
+    /// <param name="bytes">Current file size.</param>
+    /// <param name="targetBytes">Target file size.</param>
+    /// <param name="floor">Smallest allowed size.</param>
+    /// <param name="attempt">Attempt number, 1 to <see cref="MaxShrinkAttempts"/>.</param>
+    /// <returns>The next size, or <c>null</c> when no smaller size is allowed.</returns>
+    public static (int Width, int Height)? NextShrink(int width, int height, long bytes, long targetBytes, (int Width, int Height) floor, int attempt)
+    {
+        if (bytes <= targetBytes || width <= floor.Width || height <= floor.Height || attempt > MaxShrinkAttempts)
+        {
+            return null;
+        }
+
+        var scale = attempt == MaxShrinkAttempts ? 0d : Math.Sqrt((double)targetBytes / bytes) * 0.95;
+        var w = Math.Max(floor.Width, Round(width * scale));
+        var h = Math.Max(floor.Height, Round(height * scale));
+        if (w >= width && h >= height)
+        {
+            return null;
+        }
+
+        return (Math.Min(w, width), Math.Min(h, height));
     }
 
     /// <summary>
-    /// Whether a re-encoded file should replace the original.
+    /// Whether a new file should replace the original (design D5).
     /// </summary>
-    /// <param name="plan">The plan that produced the new file.</param>
-    /// <param name="rule">The rule.</param>
-    /// <param name="originalBytes">Original size in bytes.</param>
-    /// <param name="newBytes">New size in bytes.</param>
+    /// <param name="resizedOrConverted">The image was resized or its format changed.</param>
+    /// <param name="minSavingPercent">Replace only if smaller by (%), for re-encodes at the same size and format.</param>
+    /// <param name="originalBytes">Original size.</param>
+    /// <param name="newBytes">New size.</param>
     /// <returns><c>true</c> to replace.</returns>
-    public static bool ShouldReplace(SizePlan plan, SizingRule rule, long originalBytes, long newBytes)
+    public static bool ShouldReplace(bool resizedOrConverted, int minSavingPercent, long originalBytes, long newBytes)
     {
-        ArgumentNullException.ThrowIfNull(rule);
-        if (plan.Action == SizeAction.Skip || newBytes <= 0 || newBytes >= originalBytes)
+        if (newBytes <= 0)
         {
             return false;
         }
 
-        if (plan.Action == SizeAction.Recompress)
+        if (resizedOrConverted)
         {
-            var savingPercent = 100d * (originalBytes - newBytes) / originalBytes;
-            return savingPercent > rule.MinSavingPercent;
+            return newBytes <= originalBytes;
         }
 
-        return true;
+        return newBytes <= originalBytes * (100d - minSavingPercent) / 100d;
     }
+
+    private static int Round(double value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);
 }

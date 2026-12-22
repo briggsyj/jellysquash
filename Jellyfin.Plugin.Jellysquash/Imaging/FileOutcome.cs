@@ -5,25 +5,25 @@ namespace Jellyfin.Plugin.Jellysquash.Imaging;
 /// <summary>The result for one image.</summary>
 public enum FileOutcome
 {
-    /// <summary>Replaced with a smaller, resized file.</summary>
-    Resized,
+    /// <summary>Replaced with a smaller or converted file.</summary>
+    Optimised,
 
-    /// <summary>Replaced with a smaller, re-compressed file at the same size.</summary>
-    Recompressed,
+    /// <summary>Scan only: would be optimised.</summary>
+    WouldOptimise,
 
-    /// <summary>Scan only: would be resized.</summary>
-    WouldResize,
-
-    /// <summary>Already within limits.</summary>
+    /// <summary>Inside its box, in its format and under its target: left alone.</summary>
     WithinLimits,
 
-    /// <summary>The new file would not be smaller (or not by enough).</summary>
+    /// <summary>The new file would not be smaller (or not by enough): original kept.</summary>
     NotSmaller,
+
+    /// <summary>Unchanged since it was last checked with the same settings: not opened.</summary>
+    Unchanged,
 
     /// <summary>Format that cannot be read and written (GIF, SVG...).</summary>
     Unsupported,
 
-    /// <summary>Type that is never optimised, or a path that is skipped (#recycle).</summary>
+    /// <summary>A path that is skipped (#recycle, temp files).</summary>
     Excluded,
 
     /// <summary>Another worker is processing the same file right now.</summary>
@@ -36,8 +36,7 @@ public enum FileOutcome
 /// <summary>
 /// What happened to one image.
 /// </summary>
-/// <param name="Path">File path.</param>
-/// <param name="Category">Rule category.</param>
+/// <param name="Image">The image.</param>
 /// <param name="Outcome">Outcome.</param>
 /// <param name="Width">Original width (0 if unknown).</param>
 /// <param name="Height">Original height (0 if unknown).</param>
@@ -47,8 +46,7 @@ public enum FileOutcome
 /// <param name="NewBytes">New size in bytes, or the estimate for a scan.</param>
 /// <param name="Error">Error message when failed.</param>
 public sealed record FileResult(
-    string Path,
-    ImageCategory Category,
+    ArtworkImage Image,
     FileOutcome Outcome,
     int Width = 0,
     int Height = 0,
@@ -58,9 +56,36 @@ public sealed record FileResult(
     long NewBytes = 0,
     string? Error = null)
 {
+    /// <summary>Gets the file path (before any rename).</summary>
+    public string Path => Image.Path;
+
+    /// <summary>Gets the row.</summary>
+    public ArtworkKind Kind => Image.Kind;
+
+    /// <summary>Gets the new path when the format changed, otherwise <c>null</c>.</summary>
+    public string? NewPath { get; init; }
+
+    /// <summary>Gets the output format, when known.</summary>
+    public OutputFormat? NewFormat { get; init; }
+
+    /// <summary>Gets a value indicating whether the file kept is still over its "Shrink if over" size.</summary>
+    public bool OverTarget { get; init; }
+
+    /// <summary>Gets the "Shrink if over" size in bytes.</summary>
+    public long TargetBytes { get; init; }
+
     /// <summary>Gets a value indicating whether the file was replaced.</summary>
-    public bool Replaced => Outcome is FileOutcome.Resized or FileOutcome.Recompressed;
+    public bool Replaced => Outcome == FileOutcome.Optimised;
 
     /// <summary>Gets a value indicating whether the image failed.</summary>
     public bool IsFailure => Outcome == FileOutcome.Failed;
+
+    /// <summary>Gets a value indicating whether the image should be listed under Needs attention.</summary>
+    public bool NeedsAttention => IsFailure || OverTarget;
+
+    /// <summary>Gets the path of the file now in use.</summary>
+    public string CurrentPath => NewPath ?? Path;
+
+    /// <summary>Gets the size of the file now in use.</summary>
+    public long CurrentBytes => Replaced ? NewBytes : OriginalBytes;
 }

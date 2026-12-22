@@ -4,6 +4,7 @@ using Jellyfin.Plugin.Jellysquash.AutoOptimise;
 using Jellyfin.Plugin.Jellysquash.Configuration;
 using Jellyfin.Plugin.Jellysquash.Imaging;
 using Jellyfin.Plugin.Jellysquash.Library;
+using Jellyfin.Plugin.Jellysquash.Reporting;
 using Jellyfin.Plugin.Jellysquash.Tasks;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
@@ -22,12 +23,20 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
         serviceCollection.AddSingleton<Func<PluginConfiguration>>(() => Plugin.Instance?.Configuration ?? new PluginConfiguration());
+        serviceCollection.AddSingleton<IArtworkRecordUpdater, LibraryRecordUpdater>();
         serviceCollection.AddSingleton<ArtworkOptimiser>();
         serviceCollection.AddSingleton<ArtworkEnumerator>();
         serviceCollection.AddSingleton<ArtworkRunner>();
-        serviceCollection.AddSingleton(sp => new ScanReportStore(() =>
-            Plugin.Instance?.DataFolderPath
-            ?? Path.Combine(sp.GetRequiredService<IApplicationPaths>().PluginsPath, "Jellysquash")));
+        serviceCollection.AddSingleton(sp => new ScanReportStore(DataFolder(sp)));
+        serviceCollection.AddSingleton(sp => new CheckedFiles(DataFolder(sp)));
+        serviceCollection.AddSingleton(sp => new ActivityStore(DataFolder(sp)));
         serviceCollection.AddHostedService<AutoOptimiseService>();
+        serviceCollection.AddHostedService<StartupScan>();
+    }
+
+    private static Func<string> DataFolder(IServiceProvider sp)
+    {
+        var paths = sp.GetRequiredService<IApplicationPaths>();
+        return () => Plugin.Instance?.DataFolderPath ?? Path.Combine(paths.PluginsPath, "Jellysquash");
     }
 }
