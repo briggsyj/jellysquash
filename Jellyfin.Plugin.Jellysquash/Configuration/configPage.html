@@ -154,7 +154,7 @@
                 function mb(bytes) { return (bytes / 1048576).toFixed(1) + ' MB'; }
                 function kb(bytes) { return Math.round(bytes / 1024) + ' KB'; }
                 function fileName(path) { return String(path || '').split(/[\\/]/).pop(); }
-                function when(utc) { return new Date(utc).toLocaleString(); }
+                function when(utc) { return new Date(utc).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); }
                 function intOrZero(v) { var n = parseInt(v, 10); return isNaN(n) ? 0 : n; }
 
                 function updatePlaceholders(tr, row) {
@@ -233,7 +233,8 @@
                 function renderReport(report) {
                     var scan = report.LastScan;
                     if (scan) {
-                        page.querySelector('#jsqScanWhen').textContent = scan.Source + (scan.Cancelled ? ' (stopped early)' : '') + ', ' + when(scan.GeneratedUtc) + '.';
+                        var verb = scan.Source === 'Optimise artwork' ? 'Optimised' : 'Scanned';
+                        page.querySelector('#jsqScanWhen').textContent = verb + ' ' + when(scan.GeneratedUtc) + (scan.Cancelled ? ' (stopped early).' : '.');
                         page.querySelector('#jsqToOptimise').textContent = scan.ToOptimise;
                         page.querySelector('#jsqSizeNow').textContent = mb(scan.Bytes);
                         page.querySelector('#jsqSaving').textContent = mb(Math.max(0, scan.Bytes - scan.EstimatedBytes));

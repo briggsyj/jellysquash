@@ -124,14 +124,20 @@ public class ScanReportStore
         _folder = folder;
     }
 
-    /// <summary>Gets a value indicating whether a report exists.</summary>
-    public bool Exists => File.Exists(Path.Combine(_folder(), FileName));
+    /// <summary>Gets a value indicating whether a usable report exists (a 0.1 report does not count).</summary>
+    public bool Exists => Load() is not null;
 
     /// <summary>Saves a report, replacing the previous one.</summary>
     /// <param name="report">The report.</param>
     public void Save(ScanReport report) => JsonFile.Save(Path.Combine(_folder(), FileName), report);
 
     /// <summary>Loads the latest report.</summary>
-    /// <returns>The report, or <c>null</c> if none has been made or the file is unreadable.</returns>
-    public ScanReport? Load() => JsonFile.Load<ScanReport>(Path.Combine(_folder(), FileName));
+    /// <returns>The report, or <c>null</c> if none has been made, the file is unreadable, or it was saved by 0.1.</returns>
+    public ScanReport? Load()
+    {
+        var report = JsonFile.Load<ScanReport>(Path.Combine(_folder(), FileName));
+
+        // 0.1 reports have no Source and count differently: treat them as no scan, so a new one runs.
+        return string.IsNullOrEmpty(report?.Source) ? null : report;
+    }
 }
