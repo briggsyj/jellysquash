@@ -213,6 +213,7 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
             else
             {
                 _shrunk.Forget(c.Path);
+                _activity.Forget(c.Path);
                 replaced++;
             }
         }

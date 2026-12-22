@@ -68,7 +68,7 @@
 
                 <div id="jsqOverview" class="jsq-panel" role="tabpanel">
                     <div class="jsq-tiles">
-                        <div class="jsq-tile"><span class="jsq-muted">Saved so far</span><b id="jsqSaved">0 MB</b><span id="jsqOptimised" class="jsq-muted jsq-small">0 images</span></div>
+                        <div class="jsq-tile"><span class="jsq-muted">Library is smaller by</span><b id="jsqSaved">0 MB</b><span id="jsqOptimised" class="jsq-muted jsq-small">0 optimised images in the library</span></div>
                         <div class="jsq-tile"><span class="jsq-muted">Last optimise</span><b id="jsqLastOptimise">Not yet</b><span id="jsqLastOptimiseNote" class="jsq-muted jsq-small"></span></div>
                         <div class="jsq-tile"><span class="jsq-muted">Needs attention</span><b id="jsqAttentionCount">0</b><span class="jsq-muted jsq-small">Failed, or over the limit at the smallest size</span></div>
                     </div>
@@ -96,8 +96,8 @@
                         <p id="jsqScanState" class="jsq-muted" style="margin:.8em 0">No scan yet.</p>
                         <div id="jsqScanResults" hidden>
                             <div class="jsq-tiles">
-                                <div class="jsq-tile"><span class="jsq-muted">Over the limits</span><b id="jsqToOptimise">-</b><span id="jsqChecked" class="jsq-muted jsq-small"></span></div>
-                                <div class="jsq-tile"><span class="jsq-muted">Space to save</span><b id="jsqSaving">-</b><span id="jsqSizeNow" class="jsq-muted jsq-small"></span></div>
+                                <div class="jsq-tile"><span class="jsq-muted">Over the limits now</span><b id="jsqToOptimise">-</b><span id="jsqChecked" class="jsq-muted jsq-small"></span></div>
+                                <div class="jsq-tile"><span class="jsq-muted">Optimise would save</span><b id="jsqSaving">-</b><span id="jsqSizeNow" class="jsq-muted jsq-small"></span></div>
                                 <div class="jsq-tile"><span class="jsq-muted">Couldn't be read</span><b id="jsqScanFailed">-</b><span class="jsq-muted jsq-small">Listed in the Jellyfin log</span></div>
                             </div>
                             <div class="jsq-scroll" id="jsqKindTable" style="margin-top:.8em">
@@ -572,7 +572,7 @@
                     report = data;
 
                     $('#jsqSaved').textContent = mb(data.BytesSaved);
-                    $('#jsqOptimised').textContent = plural(data.ImagesOptimised, 'image') + ' optimised';
+                    $('#jsqOptimised').textContent = plural(data.ImagesOptimised, 'optimised image') + ' in the library, compared with their originals';
                     $('#jsqAttentionCount').textContent = data.NeedsAttention.length;
                     $('#jsqAttentionCount').className = data.NeedsAttention.length ? 'jsq-warn' : '';
 
@@ -604,7 +604,7 @@
                         $('#jsqToOptimise').textContent = scan.ToOptimise;
                         $('#jsqChecked').textContent = 'of ' + scan.Checked + ' checked';
                         $('#jsqSaving').textContent = 'about ' + mb(Math.max(0, scan.Bytes - scan.EstimatedBytes));
-                        $('#jsqSizeNow').textContent = 'from ' + mb(scan.Bytes) + ' now';
+                        $('#jsqSizeNow').textContent = 'Estimate: ' + mb(scan.Bytes) + ' now, not yet optimised';
                         $('#jsqScanFailed').textContent = scan.Failed;
                         var body = $('#jsqKindRows');
                         body.innerHTML = '';

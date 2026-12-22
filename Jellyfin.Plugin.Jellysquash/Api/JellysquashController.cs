@@ -47,8 +47,8 @@ public sealed record RedownloadSummary(int Count, int Estimated, Dictionary<Artw
 
 /// <summary>Everything the settings page shows about past work.</summary>
 /// <param name="LastScan">Last scan or optimise report, or <c>null</c>.</param>
-/// <param name="ImagesOptimised">Images optimised since install.</param>
-/// <param name="BytesSaved">Bytes saved since install.</param>
+/// <param name="ImagesOptimised">Optimised images in the library now.</param>
+/// <param name="BytesSaved">Space the library saves now, against the first originals.</param>
 /// <param name="Failed">Images under Needs attention that failed.</param>
 /// <param name="Recent">Recent activity, newest first.</param>
 /// <param name="NeedsAttention">Images that failed or are over target, newest first.</param>
@@ -117,8 +117,8 @@ public class JellysquashController : ControllerBase
         var candidates = RedownloadArtworkTask.Candidates(_shrunk, _scope, config);
         return new ActivityReport(
             scan,
-            data.ImagesOptimised,
-            data.BytesSaved,
+            data.LibraryImages,
+            data.LibraryBytesSaved,
             attention.Count(a => a.Error is not null),
             data.Recent,
             attention,
