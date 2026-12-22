@@ -28,7 +28,7 @@ class PluginMetaTests(unittest.TestCase):
         self.assertEqual(meta["name"], "Jellysquash")
         self.assertEqual(meta["targetAbi"], "12.4.0.0")
         self.assertEqual(meta["artifacts"], ["Jellyfin.Plugin.Jellysquash.dll"])
-        self.assertTrue(meta["overview"].startswith("Resizes and re-compresses"))
+        self.assertTrue(meta["overview"].startswith("Resizes posters, backdrops"))
         self.assertNotIn("\n", meta["overview"])
 
     def test_guid_matches_plugin_source(self):

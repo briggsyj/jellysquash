@@ -7,17 +7,17 @@ namespace Jellyfin.Plugin.Jellysquash.Tests.TestSupport;
 /// <summary>Builds test images on disk.</summary>
 internal static class TestImages
 {
-    public static byte[] Jpeg(int width, int height, int quality = 95, byte? exifOrientation = null, int seed = 1)
+    public static byte[] Jpeg(int width, int height, int quality = 95, byte? exifOrientation = null, int seed = 1, int noise = 48)
     {
-        using var bitmap = Noise(width, height, opaque: true, seed);
+        using var bitmap = Noise(width, height, opaque: true, seed, noise);
         using var data = bitmap.PeekPixels().Encode(new SKJpegEncoderOptions(quality, SKJpegEncoderDownsample.Downsample420, SKJpegEncoderAlphaOption.Ignore));
         var bytes = data!.ToArray();
         return exifOrientation is { } o ? InsertExifOrientation(bytes, o) : bytes;
     }
 
-    public static byte[] Png(int width, int height, bool alpha, int seed = 1)
+    public static byte[] Png(int width, int height, bool alpha, int seed = 1, int noise = 48)
     {
-        using var bitmap = Noise(width, height, opaque: !alpha, seed);
+        using var bitmap = Noise(width, height, opaque: !alpha, seed, noise);
         using var data = bitmap.PeekPixels().Encode(new SKPngEncoderOptions(SKPngEncoderFilterFlags.AllFilters, 6));
         return data!.ToArray();
     }
@@ -59,7 +59,7 @@ internal static class TestImages
         return false;
     }
 
-    private static SKBitmap Noise(int width, int height, bool opaque, int seed)
+    private static SKBitmap Noise(int width, int height, bool opaque, int seed, int noise)
     {
         var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, opaque ? SKAlphaType.Opaque : SKAlphaType.Unpremul));
         var rng = new Random(seed);
@@ -71,9 +71,9 @@ internal static class TestImages
                 var i = ((y * width) + x) * 4;
 
                 // Smooth gradient plus noise: realistic enough to compress, never trivially small.
-                pixels[i] = (byte)((x * 255 / width) ^ (rng.Next(48)));
-                pixels[i + 1] = (byte)((y * 255 / height) ^ (rng.Next(48)));
-                pixels[i + 2] = (byte)rng.Next(256);
+                pixels[i] = (byte)((x * 255 / width) ^ rng.Next(noise));
+                pixels[i + 1] = (byte)((y * 255 / height) ^ rng.Next(noise));
+                pixels[i + 2] = (byte)(((x + y) * 255 / (width + height)) ^ rng.Next(noise));
                 pixels[i + 3] = opaque ? (byte)255 : (byte)(x < width / 4 ? 0 : 255);
             }
         }

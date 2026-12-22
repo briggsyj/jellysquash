@@ -10,30 +10,37 @@ using SkiaSharp;
 namespace Jellyfin.Plugin.Jellysquash.Imaging;
 
 /// <summary>
-/// Examines and optimises one image at a time (design D4, D7, D8).
-/// Shared by the scan task, the optimise task and the automatic hook.
+/// Examines and optimises one image at a time (design D3-D6).
+/// Shared by the scan task, the optimise task and automatic optimising.
 /// </summary>
 public class ArtworkOptimiser
 {
     private static readonly ConcurrentDictionary<string, byte> _inProgress = new(StringComparer.Ordinal);
 
     private readonly Func<PluginConfiguration> _config;
+    private readonly IArtworkRecordUpdater _records;
     private readonly ILogger<ArtworkOptimiser> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ArtworkOptimiser"/> class.
     /// </summary>
     /// <param name="config">Returns the current settings (read for every image).</param>
+    /// <param name="records">Updates Jellyfin's record after a format change.</param>
     /// <param name="logger">Logger.</param>
-    public ArtworkOptimiser(Func<PluginConfiguration> config, ILogger<ArtworkOptimiser> logger)
+    public ArtworkOptimiser(Func<PluginConfiguration> config, IArtworkRecordUpdater records, ILogger<ArtworkOptimiser> logger)
     {
         _config = config;
+        _records = records;
         _logger = logger;
     }
 
+    /// <summary>Gets the effective rule for an image's row.</summary>
+    /// <param name="kind">The row.</param>
+    /// <returns>The rule.</returns>
+    public SizingRule RuleFor(ArtworkKind kind) => _config().GetRule(kind);
+
     /// <summary>
-    /// Scan only: works out what would happen to an image without changing it.
-    /// Reads only the image header.
+    /// Scan only: works out what would happen to an image without changing it. Reads only the header.
     /// </summary>
     /// <param name="image">The image.</param>
     /// <returns>The result, with <see cref="FileResult.NewBytes"/> as an estimate.</returns>
@@ -42,7 +49,7 @@ public class ArtworkOptimiser
         ArgumentNullException.ThrowIfNull(image);
         if (PathRules.IsInRecycleBin(image.Path) || PathRules.IsTempFile(image.Path))
         {
-            return Log(new FileResult(image.Path, ImageCategory.Excluded, FileOutcome.Excluded));
+            return Log(new FileResult(image, FileOutcome.Excluded));
         }
 
         try
@@ -52,37 +59,37 @@ public class ArtworkOptimiser
             if (codec is null)
             {
                 return Log(IsVectorFile(image.Path)
-                    ? new FileResult(image.Path, ImageCategory.Excluded, FileOutcome.Unsupported, OriginalBytes: length)
-                    : new FileResult(image.Path, ImageCategory.Excluded, FileOutcome.Failed, OriginalBytes: length, Error: $"Cannot read image header ({codecResult})"));
+                    ? new FileResult(image, FileOutcome.Unsupported, OriginalBytes: length)
+                    : new FileResult(image, FileOutcome.Failed, OriginalBytes: length, Error: $"Could not be read ({codecResult})"));
             }
 
             var (width, height) = OrientedSize(codec);
-            var category = CategoryClassifier.Classify(image.Type, image.IsPerson, width, height);
-            var rule = _config().GetRule(category);
-            if (rule is null)
+            var source = codec.EncodedFormat;
+            if (!IsSupported(source))
             {
-                return Log(new FileResult(image.Path, category, FileOutcome.Excluded, width, height, length));
+                return Log(new FileResult(image, FileOutcome.Unsupported, width, height, length));
             }
 
-            if (!IsSupported(codec.EncodedFormat))
+            var rule = RuleFor(image.Kind);
+            var (fitWidth, fitHeight) = SizePlanner.Fit(rule.BoxWidth, rule.BoxHeight, width, height);
+            var resize = fitWidth < width || fitHeight < height;
+
+            // The header cannot say whether an alpha channel is really used: assume it is.
+            var target = rule.Format == OutputFormat.Jpeg && codec.Info.AlphaType != SKAlphaType.Opaque ? OutputFormat.Webp : rule.Format;
+            var convert = ToOutput(source) != target && image.Kind != ArtworkKind.Chapter;
+            var result = new FileResult(image, FileOutcome.WithinLimits, width, height, length, width, height, length) { TargetBytes = rule.ShrinkOverBytes, NewFormat = ToOutput(source) };
+            if (!resize && !convert && length <= rule.ShrinkOverBytes)
             {
-                return Log(new FileResult(image.Path, category, FileOutcome.Unsupported, width, height, length));
+                return Log(result);
             }
 
-            var plan = SizePlanner.Plan(rule, width, height);
-            if (plan.Action != SizeAction.Resize)
-            {
-                // In-limit backdrops are not counted: their saving is only known after re-encoding.
-                return Log(new FileResult(image.Path, category, FileOutcome.WithinLimits, width, height, length, width, height, length));
-            }
-
-            var ratio = (double)plan.Width * plan.Height / ((double)width * height);
-            var estimate = Math.Min(length, (long)Math.Round(length * ratio));
-            return Log(new FileResult(image.Path, category, FileOutcome.WouldResize, width, height, length, plan.Width, plan.Height, estimate));
+            var ratio = (double)fitWidth * fitHeight / ((double)width * height);
+            var estimate = Math.Min(Math.Min(length, (long)Math.Round(length * ratio)), rule.ShrinkOverBytes);
+            return Log(result with { Outcome = FileOutcome.WouldOptimise, NewWidth = fitWidth, NewHeight = fitHeight, NewBytes = estimate, NewFormat = target });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Log(new FileResult(image.Path, ImageCategory.Excluded, FileOutcome.Failed, Error: ex.Message));
+            return Log(new FileResult(image, FileOutcome.Failed, Error: FileError(ex)));
         }
     }
 
@@ -97,12 +104,12 @@ public class ArtworkOptimiser
         ArgumentNullException.ThrowIfNull(image);
         if (PathRules.IsInRecycleBin(image.Path) || PathRules.IsTempFile(image.Path))
         {
-            return Log(new FileResult(image.Path, ImageCategory.Excluded, FileOutcome.Excluded));
+            return Log(new FileResult(image, FileOutcome.Excluded));
         }
 
         if (!_inProgress.TryAdd(image.Path, 0))
         {
-            return Log(new FileResult(image.Path, ImageCategory.Excluded, FileOutcome.Busy));
+            return Log(new FileResult(image, FileOutcome.Busy));
         }
 
         try
@@ -118,6 +125,54 @@ public class ArtworkOptimiser
     internal static bool IsSupported(SKEncodedImageFormat format)
         => format is SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Png or SKEncodedImageFormat.Webp;
 
+    internal static OutputFormat ToOutput(SKEncodedImageFormat format) => format switch
+    {
+        SKEncodedImageFormat.Png => OutputFormat.Png,
+        SKEncodedImageFormat.Webp => OutputFormat.Webp,
+        _ => OutputFormat.Jpeg,
+    };
+
+    internal static string ExtensionOf(OutputFormat format) => format switch
+    {
+        OutputFormat.Png => ".png",
+        OutputFormat.Webp => ".webp",
+        _ => ".jpg",
+    };
+
+    /// <summary>Whether every pixel is fully opaque.</summary>
+    internal static bool IsOpaque(SKBitmap bitmap)
+    {
+        if (bitmap.AlphaType == SKAlphaType.Opaque)
+        {
+            return true;
+        }
+
+        var pixels = bitmap.GetPixelSpan();
+        var bpp = bitmap.BytesPerPixel;
+        if (bpp != 4)
+        {
+            return false;
+        }
+
+        // RGBA_8888 and BGRA_8888 both keep alpha in the 4th byte.
+        for (var i = 3; i < pixels.Length; i += 4)
+        {
+            if (pixels[i] != 255)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static string FileError(Exception ex) => ex switch
+    {
+        FileNotFoundException or DirectoryNotFoundException => "File not found",
+        UnauthorizedAccessException => "No permission to read or write the file",
+        _ => ex.Message,
+    };
+
     private static bool IsVectorFile(string path) => path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
 
     private static (int Width, int Height) OrientedSize(SKCodec codec)
@@ -132,9 +187,6 @@ public class ArtworkOptimiser
     private FileResult OptimiseCore(ArtworkImage image, CancellationToken cancellationToken)
     {
         var path = image.Path;
-        var tempPath = PathRules.TempPathFor(path);
-        DeleteQuietly(tempPath); // stale temp from an interrupted run
-
         byte[] original;
         DateTime modifiedUtc;
         try
@@ -146,7 +198,7 @@ public class ArtworkOptimiser
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new FileResult(path, ImageCategory.Excluded, FileOutcome.Failed, Error: ex.Message);
+            return new FileResult(image, FileOutcome.Failed, Error: FileError(ex));
         }
 
         using var data = SKData.CreateCopy(original);
@@ -154,94 +206,195 @@ public class ArtworkOptimiser
         if (codec is null)
         {
             return IsVectorFile(path)
-                ? new FileResult(path, ImageCategory.Excluded, FileOutcome.Unsupported, OriginalBytes: original.LongLength)
-                : new FileResult(path, ImageCategory.Excluded, FileOutcome.Failed, OriginalBytes: original.LongLength, Error: "Cannot decode image");
+                ? new FileResult(image, FileOutcome.Unsupported, OriginalBytes: original.LongLength)
+                : new FileResult(image, FileOutcome.Failed, OriginalBytes: original.LongLength, Error: "Could not be read");
         }
 
         var (width, height) = OrientedSize(codec);
-        var category = CategoryClassifier.Classify(image.Type, image.IsPerson, width, height);
-        var rule = _config().GetRule(category);
-        var baseResult = new FileResult(path, category, FileOutcome.WithinLimits, width, height, original.LongLength, width, height, original.LongLength);
-        if (rule is null)
-        {
-            return baseResult with { Outcome = FileOutcome.Excluded };
-        }
-
-        var format = codec.EncodedFormat;
-        if (!IsSupported(format))
+        var length = original.LongLength;
+        var rule = RuleFor(image.Kind);
+        var sourceFormat = codec.EncodedFormat;
+        var baseResult = new FileResult(image, FileOutcome.WithinLimits, width, height, length, width, height, length) { TargetBytes = rule.ShrinkOverBytes };
+        if (!IsSupported(sourceFormat))
         {
             return baseResult with { Outcome = FileOutcome.Unsupported };
         }
 
-        var plan = SizePlanner.Plan(rule, width, height);
-        if (plan.Action == SizeAction.Skip)
+        var source = ToOutput(sourceFormat);
+        var (fitWidth, fitHeight) = SizePlanner.Fit(rule.BoxWidth, rule.BoxHeight, width, height);
+        var resize = fitWidth < width || fitHeight < height;
+        var small = length <= rule.ShrinkOverBytes;
+        baseResult = baseResult with { NewFormat = source };
+        if (!resize && small && source == rule.Format)
         {
             return baseResult;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        byte[] encoded;
+        using var decoded = Decode(codec, out var decodeError);
+        if (decoded is null)
+        {
+            return baseResult with { Outcome = FileOutcome.Failed, Error = decodeError };
+        }
+
+        // Transparent images are never saved as JPEG (design D3). Chapter images keep their format.
+        var target = rule.Format == OutputFormat.Jpeg && !IsOpaque(decoded) ? OutputFormat.Webp : rule.Format;
+        if (image.Kind == ArtworkKind.Chapter)
+        {
+            target = source;
+        }
+
+        string? newPath = null;
+        if (target != source)
+        {
+            newPath = Path.ChangeExtension(path, ExtensionOf(target));
+            if (File.Exists(newPath))
+            {
+                // Never overwrite another file: keep the current format instead.
+                _logger.LogDebug("Jellysquash: {Path} kept as {Format}: {NewPath} already exists", path, source, newPath);
+                target = source;
+                newPath = null;
+            }
+        }
+
+        if (!resize && small && target == source)
+        {
+            return baseResult;
+        }
+
+        var lossless = target == OutputFormat.Webp && (rule.LosslessWebp || source == OutputFormat.Png);
+        byte[] best;
+        int bestWidth = fitWidth, bestHeight = fitHeight;
         try
         {
-            encoded = Encode(codec, format, plan, rule.Quality);
+            best = EncodeAt(decoded, fitWidth, fitHeight, target, rule.Quality, lossless);
+            var floor = SizePlanner.Floor(fitWidth, fitHeight, rule.MinScalePercent);
+            var (w, h) = (fitWidth, fitHeight);
+            var bytes = best.LongLength;
+            for (var attempt = 1; attempt <= SizePlanner.MaxShrinkAttempts; attempt++)
+            {
+                var next = SizePlanner.NextShrink(w, h, bytes, rule.ShrinkOverBytes, floor, attempt);
+                if (next is null)
+                {
+                    break;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                (w, h) = next.Value;
+                var encoded = EncodeAt(decoded, w, h, target, rule.Quality, lossless);
+                bytes = encoded.LongLength;
+                if (bytes < best.LongLength)
+                {
+                    (best, bestWidth, bestHeight) = (encoded, w, h);
+                }
+            }
         }
         catch (InvalidOperationException ex)
         {
             return baseResult with { Outcome = FileOutcome.Failed, Error = ex.Message };
         }
 
-        var result = baseResult with { NewWidth = plan.Width, NewHeight = plan.Height, NewBytes = encoded.LongLength };
-        if (!SizePlanner.ShouldReplace(plan, rule, original.LongLength, encoded.LongLength))
+        var resized = bestWidth < width || bestHeight < height;
+        var result = baseResult with { NewWidth = bestWidth, NewHeight = bestHeight, NewBytes = best.LongLength, NewFormat = target };
+        if (!SizePlanner.ShouldReplace(resized || newPath is not null, rule.MinSavingPercent, length, best.LongLength))
         {
-            return result with { Outcome = FileOutcome.NotSmaller };
+            return result with { Outcome = FileOutcome.NotSmaller, NewFormat = source, OverTarget = length > rule.ShrinkOverBytes };
         }
 
         cancellationToken.ThrowIfCancellationRequested();
 
         try
         {
-            ReplaceAtomically(path, tempPath, encoded, modifiedUtc, cancellationToken);
+            if (newPath is null)
+            {
+                ReplaceAtomically(path, best, modifiedUtc, cancellationToken);
+            }
+            else
+            {
+                WriteConverted(image, newPath, best, cancellationToken);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return result with { Outcome = FileOutcome.Failed, Error = ex.Message };
+            return result with { Outcome = FileOutcome.Failed, Error = FileError(ex), NewFormat = source };
         }
 
-        return result with { Outcome = plan.Action == SizeAction.Resize ? FileOutcome.Resized : FileOutcome.Recompressed };
+        return result with { Outcome = FileOutcome.Optimised, NewPath = newPath, OverTarget = best.LongLength > rule.ShrinkOverBytes };
     }
 
-    internal static byte[] Encode(SKCodec codec, SKEncodedImageFormat format, SizePlan plan, int quality)
+    /// <summary>Writes the new file, points Jellyfin at it, then deletes the old file (design D6).</summary>
+    private void WriteConverted(ArtworkImage image, string newPath, byte[] content, CancellationToken cancellationToken)
+    {
+        var tempPath = PathRules.TempPathFor(newPath);
+        DeleteQuietly(tempPath);
+        try
+        {
+            WriteFile(tempPath, content);
+            CopyUnixMode(image.Path, tempPath);
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(tempPath, newPath, overwrite: false);
+        }
+        catch
+        {
+            DeleteQuietly(tempPath);
+            throw;
+        }
+
+        try
+        {
+            _records.UpdatePath(image, newPath);
+        }
+        catch (Exception ex)
+        {
+            DeleteQuietly(newPath);
+            throw new IOException("Could not update Jellyfin's record: " + ex.Message, ex);
+        }
+
+        // Jellyfin now uses the new file. If this delete fails, both files exist and nothing is lost.
+        DeleteQuietly(image.Path);
+    }
+
+    /// <summary>Decodes and applies the EXIF orientation.</summary>
+    internal static SKBitmap? Decode(SKCodec codec, out string? error)
     {
         var info = codec.Info;
         var decodeInfo = new SKImageInfo(info.Width, info.Height, SKImageInfo.PlatformColorType, info.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Opaque : SKAlphaType.Premul);
-        using var decoded = new SKBitmap(decodeInfo);
+        var decoded = new SKBitmap(decodeInfo);
         var decodeResult = codec.GetPixels(decodeInfo, decoded.GetPixels());
         if (decodeResult != SKCodecResult.Success)
         {
-            throw new InvalidOperationException($"Cannot decode image ({decodeResult})");
+            decoded.Dispose();
+            error = $"Could not be read ({decodeResult})";
+            return null;
         }
 
-        using var oriented = ApplyOrigin(decoded, codec.EncodedOrigin);
-        var source = oriented ?? decoded;
-
-        using var resized = plan.Action == SizeAction.Resize ? Downscale(source, plan.Width, plan.Height) : null;
-        var output = resized ?? source;
-        if (output is null)
+        error = null;
+        var oriented = ApplyOrigin(decoded, codec.EncodedOrigin);
+        if (oriented is null)
         {
-            throw new InvalidOperationException("Resize failed");
+            return decoded;
         }
 
+        decoded.Dispose();
+        return oriented;
+    }
+
+    internal static byte[] EncodeAt(SKBitmap source, int width, int height, OutputFormat format, int quality, bool lossless)
+    {
+        using var resized = width < source.Width || height < source.Height ? Downscale(source, width, height) : null;
+        var output = resized ?? source;
         using var pixmap = output.PeekPixels();
         using var encoded = format switch
         {
-            SKEncodedImageFormat.Jpeg => pixmap.Encode(new SKJpegEncoderOptions(quality, SKJpegEncoderDownsample.Downsample420, SKJpegEncoderAlphaOption.Ignore)),
-            SKEncodedImageFormat.Png => pixmap.Encode(new SKPngEncoderOptions(SKPngEncoderFilterFlags.AllFilters, 6)),
-            SKEncodedImageFormat.Webp => pixmap.Encode(new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossy, quality)),
-            _ => null,
+            OutputFormat.Jpeg => pixmap.Encode(new SKJpegEncoderOptions(quality, SKJpegEncoderDownsample.Downsample420, SKJpegEncoderAlphaOption.Ignore)),
+            OutputFormat.Png => pixmap.Encode(new SKPngEncoderOptions(SKPngEncoderFilterFlags.AllFilters, 6)),
+            _ => pixmap.Encode(lossless
+                ? new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossless, 75)
+                : new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossy, quality)),
         };
 
-        return encoded?.ToArray() ?? throw new InvalidOperationException("Encode failed");
+        return encoded?.ToArray() ?? throw new InvalidOperationException("Could not be saved");
     }
 
     /// <summary>
@@ -302,16 +455,20 @@ public class ArtworkOptimiser
         _ => SKMatrix.Identity,
     };
 
-    private static void ReplaceAtomically(string path, string tempPath, byte[] content, DateTime modifiedUtc, CancellationToken cancellationToken)
+    private static void WriteFile(string path, byte[] content)
     {
+        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20);
+        stream.Write(content);
+        stream.Flush(flushToDisk: true);
+    }
+
+    private static void ReplaceAtomically(string path, byte[] content, DateTime modifiedUtc, CancellationToken cancellationToken)
+    {
+        var tempPath = PathRules.TempPathFor(path);
+        DeleteQuietly(tempPath); // stale temp from an interrupted run
         try
         {
-            using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20))
-            {
-                stream.Write(content);
-                stream.Flush(flushToDisk: true);
-            }
-
+            WriteFile(tempPath, content);
             CopyUnixMode(path, tempPath);
             File.SetLastWriteTimeUtc(tempPath, modifiedUtc);
             cancellationToken.ThrowIfCancellationRequested();
@@ -365,16 +522,17 @@ public class ArtworkOptimiser
         else
         {
             _logger.LogDebug(
-                "Jellysquash: {Path} [{Category}] {Outcome}: {Width}x{Height} {OriginalBytes} B -> {NewWidth}x{NewHeight} {NewBytes} B",
+                "Jellysquash: {Path} [{Kind}] {Outcome}: {Width}x{Height} {OriginalBytes} B -> {NewWidth}x{NewHeight} {NewBytes} B {Format}",
                 result.Path,
-                result.Category,
+                result.Kind,
                 result.Outcome,
                 result.Width,
                 result.Height,
                 result.OriginalBytes,
                 result.NewWidth,
                 result.NewHeight,
-                result.NewBytes);
+                result.NewBytes,
+                result.NewFormat);
         }
 
         return result;

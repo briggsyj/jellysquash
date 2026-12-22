@@ -1,0 +1,70 @@
+# plugin-distribution Specification
+
+## Purpose
+
+Makes Jellysquash an open-source project that anyone can install from a
+Jellyfin plugin repository, with releases built and published automatically
+from GitHub.
+
+## Requirements
+
+### Requirement: MIT licence
+The repository SHALL contain a `LICENSE` file with the MIT licence text and the
+line "Copyright (c) 2026 briggsyj".
+
+#### Scenario: Licence present
+- **WHEN** someone views the repository
+- **THEN** GitHub detects and shows the licence as MIT
+
+### Requirement: README
+The repository SHALL have a `README.md` with badges, a short description,
+simple install steps using the repository URL, a plain statement of the
+output formats, how the scan and optimise tasks and automatic optimising work,
+the settings, how to build from source, and how to contribute.
+
+#### Scenario: New user installs
+- **WHEN** a Jellyfin admin follows the README's install steps
+- **THEN** they can add the repository, install Jellysquash and find its tasks and settings
+
+#### Scenario: Output format
+- **WHEN** a reader wants to know what format files end up in
+- **THEN** the README states that JPEG stays JPEG and PNG becomes WebP by default, and that transparency is never lost
+
+### Requirement: Continuous integration
+Every push and pull request SHALL build the plugin in Release mode and run the
+tests, and SHALL fail if the package contains any SkiaSharp binary.
+
+#### Scenario: Failing test
+- **WHEN** a pull request breaks a unit test
+- **THEN** the CI check fails on the pull request
+
+### Requirement: Tagged releases
+Pushing a tag `vX.Y.Z` SHALL build the plugin zip and publish a GitHub Release
+for that tag with the zip attached and its MD5 checksum in the release notes.
+Version `X.Y.Z.0` SHALL be built into the plugin.
+
+#### Scenario: Release tag
+- **WHEN** the maintainer pushes tag `v1.0.0`
+- **THEN** a GitHub Release `v1.0.0` exists with `jellysquash_1.0.0.0.zip`, and the plugin inside reports version 1.0.0.0
+
+#### Scenario: Invalid tag
+- **WHEN** a tag that is not `vX.Y.Z` is pushed
+- **THEN** no release is published
+
+### Requirement: Plugin repository manifest
+Each release SHALL add its version to `manifest.json`, served at
+`https://briggsyj.github.io/jellysquash/manifest.json` in Jellyfin's plugin
+repository format: download URL, MD5 checksum, changelog, timestamp and
+`targetAbi` `12.4.0.0`. Earlier versions SHALL be kept.
+
+#### Scenario: Install from repository
+- **WHEN** an admin adds the manifest URL under Dashboard > Plugins > Repositories
+- **THEN** Jellysquash appears in the catalogue and installs, with Jellyfin's checksum check passing
+
+#### Scenario: Second release
+- **WHEN** `v1.1.0` is released after `v1.0.0`
+- **THEN** the manifest lists both versions, newest first
+
+#### Scenario: Re-run of a release
+- **WHEN** the release workflow runs again for the same tag
+- **THEN** the manifest has one entry for that version, not two

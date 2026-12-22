@@ -1,0 +1,30 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Saved so far
+The settings page SHALL show running totals since install of images
+optimised and space saved, counting automatic and manual work, and the number
+of images that currently need attention.
+
+#### Scenario: Automatic and manual
+- **WHEN** 3 images are optimised automatically and 5 by a manual run
+- **THEN** "Images optimised" shows 8
+
+### Requirement: Recent activity
+The settings page SHALL list the last 20 images processed, with file, row,
+how (automatic, Optimise task, or failed with its reason), size before and
+after, and time.
+
+#### Scenario: Failure listed
+- **WHEN** an image cannot be decoded
+- **THEN** it appears in Recent activity as failed with the reason
+
+### Requirement: Needs attention
+The settings page SHALL list images that failed or are still over their
+target, each linking to its item, in a collapsed section whose header shows
+the count. An image SHALL leave the list once it is processed successfully.
+
+#### Scenario: Replaced artwork
+- **WHEN** an over-target logo is replaced with a new image that optimises within target
+- **THEN** it no longer appears under Needs attention

@@ -3,7 +3,6 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Jellyfin.Plugin.Jellysquash.Configuration;
-using MediaBrowser.Model.Plugins;
 using Xunit;
 
 namespace Jellyfin.Plugin.Jellysquash.Tests;
@@ -24,15 +23,11 @@ public class ConfigPageTests
     {
         var html = Html();
         var ids = Regex.Matches(html, "id=\"(\\w+)\"").Select(m => m.Groups[1].Value).ToHashSet();
-        foreach (Match row in Regex.Matches(html, @"\['[^']+', '(\w+)', (true|false)\]"))
+        ids.Add("Rules"); // the "Artwork limits" table
+        Assert.Contains("jsqRules", ids);
+        foreach (var field in typeof(ArtworkRule).GetProperties().Where(p => p.Name != nameof(ArtworkRule.Kind)))
         {
-            var prefix = row.Groups[1].Value;
-            ids.Add(prefix + "MaxWidth");
-            ids.Add(prefix + "Quality");
-            if (row.Groups[2].Value == "true")
-            {
-                ids.Add(prefix + "MaxHeight");
-            }
+            Assert.Contains("'" + field.Name + "'", html, System.StringComparison.Ordinal);
         }
 
         var settings = typeof(PluginConfiguration)
@@ -44,8 +39,21 @@ public class ConfigPageTests
     }
 
     [Fact]
-    public void Page_uses_the_plugin_guid()
+    public void Page_uses_the_plugin_guid_and_api()
     {
-        Assert.Contains(Plugin.PluginGuid, Html(), System.StringComparison.Ordinal);
+        var html = Html();
+        Assert.Contains(Plugin.PluginGuid, html, System.StringComparison.Ordinal);
+        Assert.Contains("Jellysquash/Info", html, System.StringComparison.Ordinal);
+        Assert.Contains("Jellysquash/Report", html, System.StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Sections_are_in_the_agreed_order()
+    {
+        var html = Html();
+        string[] order = ["Last scan", "Needs attention", "Saved so far", "Recent activity", "Automatic", "STEP 1", "Performance", "Artwork limits", "Advanced"];
+        var positions = order.Select(t => html.IndexOf(">" + t + "<", System.StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, positions);
+        Assert.Equal(positions.Order(), positions);
     }
 }

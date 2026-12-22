@@ -1,21 +1,28 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Jellysquash.Configuration;
 using Jellyfin.Plugin.Jellysquash.Imaging;
+using Jellyfin.Plugin.Jellysquash.Reporting;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.Jellysquash.Tasks;
 
 /// <summary>
-/// "Optimise artwork": resizes and re-compresses every image over the limits.
+/// "Optimise artwork": finds and fixes artwork over the limits in one pass.
 /// </summary>
 public class OptimiseArtworkTask : IScheduledTask
 {
+    /// <summary>The task's key.</summary>
+    public const string TaskKey = "JellysquashOptimiseArtwork";
+
     private readonly ArtworkRunner _runner;
     private readonly ArtworkOptimiser _optimiser;
+    private readonly ScanReportStore _store;
+    private readonly ActivityStore _activity;
     private readonly Func<PluginConfiguration> _config;
     private readonly ILogger<OptimiseArtworkTask> _logger;
 
@@ -24,12 +31,16 @@ public class OptimiseArtworkTask : IScheduledTask
     /// </summary>
     /// <param name="runner">Runner.</param>
     /// <param name="optimiser">Optimiser.</param>
+    /// <param name="store">Report store, refreshed when the run ends.</param>
+    /// <param name="activity">Activity store.</param>
     /// <param name="config">Settings.</param>
     /// <param name="logger">Logger.</param>
-    public OptimiseArtworkTask(ArtworkRunner runner, ArtworkOptimiser optimiser, Func<PluginConfiguration> config, ILogger<OptimiseArtworkTask> logger)
+    public OptimiseArtworkTask(ArtworkRunner runner, ArtworkOptimiser optimiser, ScanReportStore store, ActivityStore activity, Func<PluginConfiguration> config, ILogger<OptimiseArtworkTask> logger)
     {
         _runner = runner;
         _optimiser = optimiser;
+        _store = store;
+        _activity = activity;
         _config = config;
         _logger = logger;
     }
@@ -38,10 +49,10 @@ public class OptimiseArtworkTask : IScheduledTask
     public string Name => "Optimise artwork";
 
     /// <inheritdoc />
-    public string Key => "JellysquashOptimiseArtwork";
+    public string Key => TaskKey;
 
     /// <inheritdoc />
-    public string Description => "Resizes and re-compresses artwork over the Jellysquash size limits.";
+    public string Description => "Finds and fixes artwork over the limits in one pass. No scan needed first.";
 
     /// <inheritdoc />
     public string Category => "Jellysquash";
@@ -54,10 +65,21 @@ public class OptimiseArtworkTask : IScheduledTask
     {
         var summary = new RunSummary();
         LastSummary = summary;
+        var results = new ConcurrentBag<FileResult>();
         var cancelled = false;
         try
         {
-            await _runner.RunAsync(_optimiser.Optimise, summary.Add, _config().EffectiveParallelism, progress, cancellationToken).ConfigureAwait(false);
+            await _runner.RunAsync(
+                _optimiser.Optimise,
+                r =>
+                {
+                    summary.Add(r);
+                    results.Add(r);
+                    _activity.Record(r, ProcessedBy.OptimiseTask);
+                },
+                _config().EffectiveImagesAtOnce,
+                progress,
+                cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -66,6 +88,13 @@ public class OptimiseArtworkTask : IScheduledTask
         }
         finally
         {
+            _activity.Flush();
+            if (!cancelled)
+            {
+                // Everything fixable was fixed: the last-scan figures now show what is left.
+                _store.Save(ScanReport.From(results, Name, cancelled, DateTime.UtcNow));
+            }
+
             _logger.LogInformation("{Summary}", summary.Describe(Name, cancelled));
         }
     }

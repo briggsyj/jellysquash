@@ -18,7 +18,7 @@ public sealed class RunSummary
     /// <summary>Gets the number of images checked.</summary>
     public int Checked => _checked;
 
-    /// <summary>Gets the number of images replaced (resized or re-compressed).</summary>
+    /// <summary>Gets the number of images replaced.</summary>
     public int Resized => _resized;
 
     /// <summary>Gets the number of images left unchanged.</summary>
@@ -63,7 +63,7 @@ public sealed class RunSummary
     {
         return string.Format(
             CultureInfo.InvariantCulture,
-            "Jellysquash {0} {1}: checked {2}, resized {3}, skipped {4}, failed {5}, {6:0.0} MB -> {7:0.0} MB",
+            "Jellysquash {0} {1}: checked {2}, optimised {3}, skipped {4}, failed {5}, {6:0.0} MB -> {7:0.0} MB",
             runName,
             cancelled ? "cancelled" : "finished",
             Checked,

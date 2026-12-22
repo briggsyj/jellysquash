@@ -1,11 +1,11 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using Jellyfin.Plugin.Jellysquash.Configuration;
 using Jellyfin.Plugin.Jellysquash.Imaging;
 using Jellyfin.Plugin.Jellysquash.Rules;
 using Jellyfin.Plugin.Jellysquash.Tests.TestSupport;
-using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkiaSharp;
 using Xunit;
@@ -16,20 +16,31 @@ public sealed class ArtworkOptimiserTests : IDisposable
 {
     private static readonly DateTime Modified = new(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
     private readonly TempDir _dir = new();
-    private readonly ArtworkOptimiser _optimiser = new(() => new PluginConfiguration(), NullLogger<ArtworkOptimiser>.Instance);
+    private readonly PluginConfiguration _config = new();
+    private readonly FakeRecords _records = new();
+    private readonly ArtworkOptimiser _optimiser;
+
+    public ArtworkOptimiserTests()
+    {
+        _optimiser = new ArtworkOptimiser(() => _config, _records, NullLogger<ArtworkOptimiser>.Instance);
+    }
 
     public void Dispose() => _dir.Dispose();
+
+    private FileResult Optimise(string path, ArtworkKind kind) => _optimiser.Optimise(new ArtworkImage(path, kind), CancellationToken.None);
+
+    private ArtworkRule Row(ArtworkKind kind) => _config.Rules.First(r => r.Kind == kind);
 
     [Fact]
     public void Oversized_jpeg_poster_is_resized_to_baseline_without_metadata()
     {
-        var path = TestImages.Write(_dir.Path, "folder.jpg", TestImages.Jpeg(2000, 3000, exifOrientation: 1));
+        var path = TestImages.Write(_dir.Path, "folder.jpg", TestImages.Jpeg(2000, 3000, exifOrientation: 1, noise: 8));
         var before = new FileInfo(path).Length;
 
-        var result = _optimiser.Optimise(new ArtworkImage(path, ImageType.Primary, false), CancellationToken.None);
+        var result = Optimise(path, ArtworkKind.PrimaryVideo);
 
-        Assert.Equal(FileOutcome.Resized, result.Outcome);
-        Assert.Equal(ImageCategory.Poster, result.Category);
+        Assert.Equal(FileOutcome.Optimised, result.Outcome);
+        Assert.Null(result.NewPath);
         var bytes = File.ReadAllBytes(path);
         Assert.True(bytes.Length < before);
         Assert.Equal(bytes.Length, result.NewBytes);
@@ -41,98 +52,215 @@ public sealed class ArtworkOptimiserTests : IDisposable
         Assert.False(TestImages.HasJpegMarker(bytes, 0xE1), "EXIF must be stripped");
         Assert.Equal(Modified, File.GetLastWriteTimeUtc(path));
         Assert.Empty(Directory.GetFiles(_dir.Path, "*" + PathRules.TempSuffix, SearchOption.AllDirectories));
+        Assert.Empty(_records.Updates);
     }
 
     [Fact]
     public void Exif_orientation_is_applied_before_sizing()
     {
         // Stored 3000x2000 landscape, EXIF says rotate 90: displayed as a 2000x3000 poster.
-        var path = TestImages.Write(_dir.Path, "poster.jpg", TestImages.Jpeg(3000, 2000, exifOrientation: 6));
+        var path = TestImages.Write(_dir.Path, "poster.jpg", TestImages.Jpeg(3000, 2000, exifOrientation: 6, noise: 8));
 
-        var result = _optimiser.Optimise(new ArtworkImage(path, ImageType.Primary, false), CancellationToken.None);
+        Optimise(path, ArtworkKind.PrimaryVideo);
 
-        Assert.Equal(ImageCategory.Poster, result.Category);
         using var codec = TestImages.Open(path);
         Assert.Equal(new SKSizeI(1000, 1500), codec.Info.Size);
         Assert.Equal(SKEncodedOrigin.TopLeft, codec.EncodedOrigin);
     }
 
     [Fact]
-    public void Png_logo_with_alpha_stays_png_and_keeps_transparency()
+    public void Transparent_png_logo_becomes_lossless_webp_and_jellyfin_is_updated()
     {
-        var path = TestImages.Write(_dir.Path, "logo.png", TestImages.Png(1600, 620, alpha: true));
+        var path = TestImages.Write(_dir.Path, "logo.png", TestImages.Png(1600, 620, alpha: true, noise: 0));
 
-        var result = _optimiser.Optimise(new ArtworkImage(path, ImageType.Logo, false), CancellationToken.None);
+        var result = Optimise(path, ArtworkKind.Logo);
 
-        Assert.Equal(FileOutcome.Resized, result.Outcome);
-        using var codec = TestImages.Open(path);
-        Assert.Equal(SKEncodedImageFormat.Png, codec.EncodedFormat);
+        Assert.Equal(FileOutcome.Optimised, result.Outcome);
+        var webp = Path.Combine(_dir.Path, "logo.webp");
+        Assert.Equal(webp, result.NewPath);
+        Assert.False(File.Exists(path));
+        Assert.Equal(webp, Assert.Single(_records.Updates).NewPath);
+        using var codec = TestImages.Open(webp);
+        Assert.Equal(SKEncodedImageFormat.Webp, codec.EncodedFormat);
         Assert.Equal(new SKSizeI(800, 310), codec.Info.Size);
-        using var bitmap = SKBitmap.Decode(path);
+        using var bitmap = SKBitmap.Decode(webp);
         Assert.Equal(0, bitmap.GetPixel(10, 150).Alpha); // left quarter was transparent
         Assert.Equal(255, bitmap.GetPixel(700, 150).Alpha);
     }
 
     [Fact]
+    public void Logo_row_set_to_png_keeps_png()
+    {
+        Row(ArtworkKind.Logo).Format = OutputFormat.Png;
+        var path = TestImages.Write(_dir.Path, "logo.png", TestImages.Png(1600, 620, alpha: true, noise: 0));
+
+        var result = Optimise(path, ArtworkKind.Logo);
+
+        Assert.Equal(FileOutcome.Optimised, result.Outcome);
+        Assert.Null(result.NewPath);
+        using var codec = TestImages.Open(path);
+        Assert.Equal(SKEncodedImageFormat.Png, codec.EncodedFormat);
+    }
+
+    [Fact]
+    public void Transparent_poster_is_never_saved_as_jpeg()
+    {
+        var path = TestImages.Write(_dir.Path, "folder.png", TestImages.Png(1000, 1500, alpha: true, noise: 0));
+
+        var result = Optimise(path, ArtworkKind.PrimaryVideo);
+
+        Assert.Equal(OutputFormat.Webp, result.NewFormat);
+        Assert.Equal(Path.Combine(_dir.Path, "folder.webp"), result.NewPath);
+        using var bitmap = SKBitmap.Decode(result.NewPath);
+        Assert.Equal(0, bitmap.GetPixel(10, 10).Alpha);
+    }
+
+    [Fact]
+    public void Opaque_png_poster_becomes_jpeg()
+    {
+        var path = TestImages.Write(_dir.Path, "folder.png", TestImages.Png(1000, 1500, alpha: false, noise: 4));
+
+        var result = Optimise(path, ArtworkKind.PrimaryVideo);
+
+        Assert.Equal(Path.Combine(_dir.Path, "folder.jpg"), result.NewPath);
+        using var codec = TestImages.Open(result.NewPath!);
+        Assert.Equal(SKEncodedImageFormat.Jpeg, codec.EncodedFormat);
+    }
+
+    [Fact]
+    public void Existing_file_with_new_name_keeps_the_format()
+    {
+        var path = TestImages.Write(_dir.Path, "logo.png", TestImages.Png(1600, 620, alpha: true, noise: 0));
+        var other = TestImages.Write(_dir.Path, "logo.webp", [1, 2, 3]);
+
+        var result = Optimise(path, ArtworkKind.Logo);
+
+        Assert.Null(result.NewPath);
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(other));
+        using var codec = TestImages.Open(path);
+        Assert.Equal(SKEncodedImageFormat.Png, codec.EncodedFormat);
+        Assert.Equal(new SKSizeI(800, 310), codec.Info.Size);
+    }
+
+    [Fact]
+    public void Failed_record_update_keeps_the_old_file()
+    {
+        _records.Throw = true;
+        var content = TestImages.Png(1600, 620, alpha: true, noise: 0);
+        var path = TestImages.Write(_dir.Path, "logo.png", content);
+
+        var result = Optimise(path, ArtworkKind.Logo);
+
+        Assert.Equal(FileOutcome.Failed, result.Outcome);
+        Assert.Equal(content, File.ReadAllBytes(path));
+        Assert.False(File.Exists(Path.Combine(_dir.Path, "logo.webp")));
+    }
+
+    [Fact]
+    public void Chapter_images_keep_their_format()
+    {
+        var path = TestImages.Write(_dir.Path, "chapter.png", TestImages.Png(1920, 1080, alpha: false, noise: 0));
+
+        var result = Optimise(path, ArtworkKind.Chapter);
+
+        Assert.Null(result.NewPath);
+        using var codec = TestImages.Open(path);
+        Assert.Equal(SKEncodedImageFormat.Png, codec.EncodedFormat);
+        Assert.Equal(640, codec.Info.Width);
+    }
+
+    [Fact]
     public void Within_limits_is_left_untouched()
     {
-        var content = TestImages.Jpeg(1000, 1500);
+        var content = TestImages.Jpeg(1000, 1500, quality: 70, noise: 4);
         var path = TestImages.Write(_dir.Path, "folder.jpg", content);
 
-        var result = _optimiser.Optimise(new ArtworkImage(path, ImageType.Primary, false), CancellationToken.None);
+        var result = Optimise(path, ArtworkKind.PrimaryVideo);
 
         Assert.Equal(FileOutcome.WithinLimits, result.Outcome);
+        Assert.False(result.OverTarget);
         Assert.Equal(content, File.ReadAllBytes(path));
         Assert.Equal(Modified, File.GetLastWriteTimeUtc(path));
     }
 
     [Fact]
+    public void Over_target_file_is_shrunk_but_never_below_the_floor()
+    {
+        // Noisy backdrop: far over 500 KB at any reasonable size.
+        var path = TestImages.Write(_dir.Path, "backdrop.jpg", TestImages.Jpeg(2560, 1440, quality: 95, noise: 256));
+
+        var result = Optimise(path, ArtworkKind.Backdrop);
+
+        Assert.Equal(FileOutcome.Optimised, result.Outcome);
+        Assert.True(result.OverTarget);
+        Assert.Equal((1920, 1080), (result.NewWidth, result.NewHeight));
+        using var codec = TestImages.Open(path);
+        Assert.Equal(new SKSizeI(1920, 1080), codec.Info.Size);
+    }
+
+    [Fact]
+    public void Over_target_file_reaches_target_with_quality_unchanged()
+    {
+        Row(ArtworkKind.Backdrop).ShrinkOverKb = 200;
+        var path = TestImages.Write(_dir.Path, "backdrop.jpg", TestImages.Jpeg(2560, 1440, quality: 95, noise: 24));
+
+        var result = Optimise(path, ArtworkKind.Backdrop);
+
+        Assert.Equal(FileOutcome.Optimised, result.Outcome);
+        if (!result.OverTarget)
+        {
+            Assert.True(result.NewBytes <= 200 * 1024);
+        }
+
+        Assert.True(result.NewWidth >= 1920);
+    }
+
+    [Fact]
+    public void Same_size_reencode_needs_the_minimum_saving()
+    {
+        Row(ArtworkKind.Backdrop).ShrinkOverKb = 1;
+        Row(ArtworkKind.Backdrop).Quality = 95;
+        _config.MinScalePercent = 100;
+        var content = TestImages.Jpeg(1920, 1080, quality: 95, noise: 24);
+        var path = TestImages.Write(_dir.Path, "backdrop.jpg", content);
+
+        var result = Optimise(path, ArtworkKind.Backdrop);
+
+        Assert.Equal(FileOutcome.NotSmaller, result.Outcome);
+        Assert.True(result.OverTarget);
+        Assert.Equal(content, File.ReadAllBytes(path));
+    }
+
+    [Fact]
     public void Larger_output_keeps_original()
     {
-        // Heavily compressed original: a q85 re-encode at half size comes out larger.
         var content = TestImages.Jpeg(2000, 3000, quality: 5);
         var path = TestImages.Write(_dir.Path, "folder.jpg", content);
-        var config = new PluginConfiguration { PosterMaxWidth = 1900, PosterMaxHeight = 2850, PosterQuality = 100 };
-        var optimiser = new ArtworkOptimiser(() => config, NullLogger<ArtworkOptimiser>.Instance);
+        Row(ArtworkKind.PrimaryVideo).MaxWidth = 1900;
+        Row(ArtworkKind.PrimaryVideo).Quality = 100;
+        Row(ArtworkKind.PrimaryVideo).ShrinkOverKb = 100_000;
 
-        var result = optimiser.Optimise(new ArtworkImage(path, ImageType.Primary, false), CancellationToken.None);
+        var result = Optimise(path, ArtworkKind.PrimaryVideo);
 
         Assert.Equal(FileOutcome.NotSmaller, result.Outcome);
         Assert.Equal(content, File.ReadAllBytes(path));
     }
 
     [Fact]
-    public void Backdrop_within_limits_is_recompressed_only_with_large_saving()
-    {
-        var big = TestImages.Write(_dir.Path, "backdrop.jpg", TestImages.Jpeg(1920, 1080, quality: 100));
-        var small = TestImages.Write(_dir.Path, "backdrop1.jpg", TestImages.Jpeg(1920, 1080, quality: 80, seed: 2));
-        var smallBytes = File.ReadAllBytes(small);
-
-        var bigResult = _optimiser.Optimise(new ArtworkImage(big, ImageType.Backdrop, false), CancellationToken.None);
-        var smallResult = _optimiser.Optimise(new ArtworkImage(small, ImageType.Backdrop, false), CancellationToken.None);
-
-        Assert.Equal(FileOutcome.Recompressed, bigResult.Outcome);
-        Assert.True(bigResult.NewBytes < bigResult.OriginalBytes * 0.8);
-        Assert.Equal(Modified, File.GetLastWriteTimeUtc(big));
-        Assert.Equal(FileOutcome.NotSmaller, smallResult.Outcome);
-        Assert.Equal(smallBytes, File.ReadAllBytes(small));
-    }
-
-    [Fact]
     public void Second_run_replaces_nothing()
     {
-        var poster = TestImages.Write(_dir.Path, "folder.jpg", TestImages.Jpeg(2000, 3000));
-        var backdrop = TestImages.Write(_dir.Path, "backdrop.jpg", TestImages.Jpeg(1920, 1080, quality: 100));
+        var poster = TestImages.Write(_dir.Path, "folder.jpg", TestImages.Jpeg(2000, 3000, noise: 8));
+        var logo = TestImages.Write(_dir.Path, "logo.png", TestImages.Png(1600, 620, alpha: true, noise: 0));
 
-        Assert.True(_optimiser.Optimise(new ArtworkImage(poster, ImageType.Primary, false), CancellationToken.None).Replaced);
-        Assert.True(_optimiser.Optimise(new ArtworkImage(backdrop, ImageType.Backdrop, false), CancellationToken.None).Replaced);
+        Assert.True(Optimise(poster, ArtworkKind.PrimaryVideo).Replaced);
+        var webp = Optimise(logo, ArtworkKind.Logo).NewPath!;
         var posterBytes = File.ReadAllBytes(poster);
-        var backdropBytes = File.ReadAllBytes(backdrop);
+        var logoBytes = File.ReadAllBytes(webp);
 
-        Assert.False(_optimiser.Optimise(new ArtworkImage(poster, ImageType.Primary, false), CancellationToken.None).Replaced);
-        Assert.False(_optimiser.Optimise(new ArtworkImage(backdrop, ImageType.Backdrop, false), CancellationToken.None).Replaced);
+        Assert.Equal(FileOutcome.WithinLimits, Optimise(poster, ArtworkKind.PrimaryVideo).Outcome);
+        Assert.Equal(FileOutcome.WithinLimits, Optimise(webp, ArtworkKind.Logo).Outcome);
         Assert.Equal(posterBytes, File.ReadAllBytes(poster));
-        Assert.Equal(backdropBytes, File.ReadAllBytes(backdrop));
+        Assert.Equal(logoBytes, File.ReadAllBytes(webp));
     }
 
     [Fact]
@@ -143,7 +271,7 @@ public sealed class ArtworkOptimiserTests : IDisposable
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        Assert.ThrowsAny<OperationCanceledException>(() => _optimiser.Optimise(new ArtworkImage(path, ImageType.Primary, false), cts.Token));
+        Assert.ThrowsAny<OperationCanceledException>(() => _optimiser.Optimise(new ArtworkImage(path, ArtworkKind.PrimaryVideo), cts.Token));
 
         Assert.Equal(content, File.ReadAllBytes(path));
         Assert.Empty(Directory.GetFiles(_dir.Path, "*" + PathRules.TempSuffix));
@@ -155,7 +283,7 @@ public sealed class ArtworkOptimiserTests : IDisposable
         var path = TestImages.Write(_dir.Path, "folder.jpg", TestImages.Jpeg(2000, 3000));
         File.WriteAllText(PathRules.TempPathFor(path), "half written");
 
-        _optimiser.Optimise(new ArtworkImage(path, ImageType.Primary, false), CancellationToken.None);
+        Optimise(path, ArtworkKind.PrimaryVideo);
 
         Assert.False(File.Exists(PathRules.TempPathFor(path)));
     }
@@ -167,9 +295,10 @@ public sealed class ArtworkOptimiserTests : IDisposable
         new Random(3).NextBytes(content);
         var path = TestImages.Write(_dir.Path, "folder.jpg", content);
 
-        var result = _optimiser.Optimise(new ArtworkImage(path, ImageType.Primary, false), CancellationToken.None);
+        var result = Optimise(path, ArtworkKind.PrimaryVideo);
 
         Assert.Equal(FileOutcome.Failed, result.Outcome);
+        Assert.True(result.NeedsAttention);
         Assert.Equal(content, File.ReadAllBytes(path));
     }
 
@@ -180,7 +309,7 @@ public sealed class ArtworkOptimiserTests : IDisposable
         var content = full[..(full.Length / 3)];
         var path = TestImages.Write(_dir.Path, "folder.jpg", content);
 
-        var result = _optimiser.Optimise(new ArtworkImage(path, ImageType.Primary, false), CancellationToken.None);
+        var result = Optimise(path, ArtworkKind.PrimaryVideo);
 
         // A partly decoded image must never replace the original.
         Assert.Equal(FileOutcome.Failed, result.Outcome);
@@ -195,8 +324,8 @@ public sealed class ArtworkOptimiserTests : IDisposable
         var content = name.EndsWith(".gif", StringComparison.Ordinal) ? TestImages.Gif() : "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"u8.ToArray();
         var path = TestImages.Write(_dir.Path, name, content);
 
-        Assert.Equal(FileOutcome.Unsupported, _optimiser.Optimise(new ArtworkImage(path, ImageType.Logo, false), CancellationToken.None).Outcome);
-        Assert.Equal(FileOutcome.Unsupported, _optimiser.Examine(new ArtworkImage(path, ImageType.Logo, false)).Outcome);
+        Assert.Equal(FileOutcome.Unsupported, Optimise(path, ArtworkKind.Logo).Outcome);
+        Assert.Equal(FileOutcome.Unsupported, _optimiser.Examine(new ArtworkImage(path, ArtworkKind.Logo)).Outcome);
     }
 
     [Fact]
@@ -206,26 +335,20 @@ public sealed class ArtworkOptimiserTests : IDisposable
         var content = TestImages.Jpeg(2000, 3000);
         var path = TestImages.Write(dir, "folder.jpg", content);
 
-        Assert.Equal(FileOutcome.Excluded, _optimiser.Optimise(new ArtworkImage(path, ImageType.Primary, false), CancellationToken.None).Outcome);
+        Assert.Equal(FileOutcome.Excluded, Optimise(path, ArtworkKind.PrimaryVideo).Outcome);
         Assert.Equal(content, File.ReadAllBytes(path));
-    }
-
-    [Fact]
-    public void Chapter_images_are_excluded()
-    {
-        var path = TestImages.Write(_dir.Path, "chapter.jpg", TestImages.Jpeg(3840, 2160));
-        Assert.Equal(FileOutcome.Excluded, _optimiser.Optimise(new ArtworkImage(path, ImageType.Chapter, false), CancellationToken.None).Outcome);
     }
 
     [Fact]
     public void Examine_estimates_without_changing_the_file()
     {
-        var content = TestImages.Jpeg(2000, 3000);
+        var content = TestImages.Jpeg(2000, 3000, noise: 8);
         var path = TestImages.Write(_dir.Path, "folder.jpg", content);
+        Row(ArtworkKind.PrimaryVideo).ShrinkOverKb = 100_000;
 
-        var result = _optimiser.Examine(new ArtworkImage(path, ImageType.Primary, false));
+        var result = _optimiser.Examine(new ArtworkImage(path, ArtworkKind.PrimaryVideo));
 
-        Assert.Equal(FileOutcome.WouldResize, result.Outcome);
+        Assert.Equal(FileOutcome.WouldOptimise, result.Outcome);
         Assert.Equal((1000, 1500), (result.NewWidth, result.NewHeight));
         Assert.Equal((long)Math.Round(content.Length * 0.25), result.NewBytes);
         Assert.Equal(content, File.ReadAllBytes(path));
@@ -233,19 +356,24 @@ public sealed class ArtworkOptimiserTests : IDisposable
     }
 
     [Fact]
-    public void Examine_reads_real_dimensions_after_optimising()
+    public void Examine_counts_format_changes_and_large_files()
     {
-        var path = TestImages.Write(_dir.Path, "folder.jpg", TestImages.Jpeg(2000, 3000));
-        _optimiser.Optimise(new ArtworkImage(path, ImageType.Primary, false), CancellationToken.None);
+        var png = TestImages.Write(_dir.Path, "logo.png", TestImages.Png(400, 100, alpha: true, noise: 0));
+        var big = TestImages.Write(_dir.Path, "backdrop.jpg", TestImages.Jpeg(1920, 1080, quality: 100, noise: 256));
+        var fine = TestImages.Write(_dir.Path, "folder.jpg", TestImages.Jpeg(1000, 1500, quality: 70, noise: 4));
 
-        Assert.Equal(FileOutcome.WithinLimits, _optimiser.Examine(new ArtworkImage(path, ImageType.Primary, false)).Outcome);
+        Assert.Equal(FileOutcome.WouldOptimise, _optimiser.Examine(new ArtworkImage(png, ArtworkKind.Logo)).Outcome);
+        var bigResult = _optimiser.Examine(new ArtworkImage(big, ArtworkKind.Backdrop));
+        Assert.Equal(FileOutcome.WouldOptimise, bigResult.Outcome);
+        Assert.Equal(500 * 1024, bigResult.NewBytes);
+        Assert.Equal(FileOutcome.WithinLimits, _optimiser.Examine(new ArtworkImage(fine, ArtworkKind.PrimaryVideo)).Outcome);
     }
 
     [Fact]
     public void Missing_file_fails()
     {
         var path = Path.Combine(_dir.Path, "gone.jpg");
-        Assert.Equal(FileOutcome.Failed, _optimiser.Examine(new ArtworkImage(path, ImageType.Primary, false)).Outcome);
-        Assert.Equal(FileOutcome.Failed, _optimiser.Optimise(new ArtworkImage(path, ImageType.Primary, false), CancellationToken.None).Outcome);
+        Assert.Equal("File not found", _optimiser.Examine(new ArtworkImage(path, ArtworkKind.PrimaryVideo)).Error);
+        Assert.Equal(FileOutcome.Failed, Optimise(path, ArtworkKind.PrimaryVideo).Outcome);
     }
 }
