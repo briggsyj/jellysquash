@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
-TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+TAG_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?(?:-rc\.\d+)?$")
 
 
 def read_build_yaml(path: str | Path) -> dict:
@@ -47,11 +47,15 @@ def read_build_yaml(path: str | Path) -> dict:
 
 
 def version_from_tag(tag: str) -> str:
-    """v1.2.3 -> 1.2.3.0; anything else is an error."""
+    """Release tag -> plugin version: v1.2.3 or 1.2.3 -> 1.2.3.0, 1.2.3.4 -> 1.2.3.4.
+
+    A leading v and an -rc.N suffix are dropped. Anything else is an error.
+    """
     match = TAG_RE.match(tag)
     if not match:
-        raise ValueError(f"tag must look like vX.Y.Z, got {tag!r}")
-    return ".".join(match.groups()) + ".0"
+        raise ValueError(f"tag must look like X.Y.Z or X.Y.Z.W (optional v, optional -rc.N), got {tag!r}")
+    major, minor, patch, build = match.groups()
+    return f"{major}.{minor}.{patch}.{build or 0}"
 
 
 def version_key(version: str) -> tuple[int, ...]:

@@ -150,13 +150,24 @@ change there for anything bigger than a fix. CI must pass (`dotnet test` and
 
 ### Releasing (maintainers)
 
-1. Change the number in [`VERSION`](VERSION) (for example `0.2.0` to `0.3.0`) in a pull request.
-2. Merge it. The release workflow creates the tag `vX.Y.Z`, builds the plugin, publishes a
-   GitHub Release with the zip and its MD5, and adds the version to `manifest.json` on
-   `gh-pages`. Merges that don't change `VERSION` release nothing.
+Releases start when a **GitHub Release is published**. Don't push tags with git.
 
-The changelog is the commit subjects since the previous tag. Pushing a tag `vX.Y.Z` by hand
-also still releases.
+1. Merge the release commit to `main` and wait for CI to pass.
+2. Publish a release, either in the GitHub UI (**Releases → Draft a new release**) or with the API:
+   ```bash
+   gh api repos/briggsyj/jellysquash/releases \
+     -f tag_name=0.3.0.0 -f target_commitish=main \
+     -f name=0.3.0.0 -f body="- What changed" -F prerelease=false
+   ```
+   This creates the tag on GitHub's side. The tag can be `X.Y.Z.W` or `vX.Y.Z`. An `-rc.N`
+   suffix is dropped from the plugin version.
+3. The **Release Plugin** workflow attaches the zip, its `.md5sum` and `meta.json` to the
+   release. For a non-pre-release, it then adds the version to `manifest.json` on `gh-pages`.
+   The release notes become the changelog. If the notes are empty, the commit subjects since
+   the previous tag are used.
+
+Running the workflow by hand only builds the zip and publishes nothing. Never move or reuse a
+tag, and never edit `gh-pages` by hand. If a release fails, fix it and release a new patch version.
 
 ## Licence
 
