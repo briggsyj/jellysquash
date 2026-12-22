@@ -2,12 +2,20 @@
   {
     "guid": "ff586bfe-f7f9-4a48-abf1-047d16fa0f11",
     "name": "Jellysquash",
-    "description": "Shrinks oversized artwork so image-heavy pages load fast.",
-    "overview": "Resizes and re-compresses oversized posters, backdrops, logos and other artwork, with per-type limits. Scan first, optimise on demand, and optimise new artwork automatically as Jellyfin downloads it.",
+    "description": "Makes artwork smaller so pages load faster.",
+    "overview": "Resizes posters, backdrops, logos and other artwork to sensible sizes, with one row of settings per image type. JPEG stays JPEG, PNG becomes WebP. New artwork is optimised automatically.",
     "owner": "briggsyj",
     "category": "General",
     "imageUrl": "https://raw.githubusercontent.com/briggsyj/jellysquash/main/images/logo.png",
     "versions": [
+      {
+        "version": "0.2.0.0",
+        "changelog": "- Release from VERSION: merging a version change creates the tag and publishes 0.2.0\n- Use the cream divider in the logo\n- Add a thin divider between the logo's halves\n- OpenSpec: purpose for artwork-reporting\n- OpenSpec: archive simplify-artwork-settings\n- OpenSpec: record implementation notes\n- Simpler readme: install steps, output formats, tasks and settings\n- New settings page: last scan, needs attention, saved so far, recent activity\n- One settings row per image type, JPEG stays JPEG, PNG becomes WebP, shrink if over a size (0.1 settings are reset)\n- Sharpen the logo's low-res half\n- Make the logo's low-res half lower resolution and slightly sharper\n- Soften the low-res half of the logo\n- OpenSpec: archive add-artwork-optimiser, propose simplify-artwork-settings\n- Redesign logo: half high-res, half low-res jellyfish",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/briggsyj/jellysquash/releases/download/v0.2.0/jellysquash_0.2.0.0.zip",
+        "checksum": "287def2326238e5f0547939de73c98d3",
+        "timestamp": "2026-12-22T05:37:29Z"
+      },
       {
         "version": "0.1.0.0",
         "changelog": "- First release",
