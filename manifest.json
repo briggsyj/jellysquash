@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/briggsyj/jellysquash/main/images/card.jpg",
     "versions": [
       {
+        "version": "1.0.0.0",
+        "changelog": "First stable release. Same features as 0.4.0:\n- Shrinks oversized artwork as Jellyfin saves it, with presets from Low-end to 4K (the default).\n- Scan, Optimise and Download again from the plugin page, with confirmations before anything is replaced.\n- Optimised artwork gets a new date and its real size in Jellyfin, so clients fetch the smaller file.\n- Download again fetches the exact original when Jellysquash recorded where it came from.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/briggsyj/jellysquash/releases/download/v1.0.0/jellysquash_1.0.0.0.zip",
+        "checksum": "d9635d1324c43233b722da159ea6e084",
+        "timestamp": "2026-12-22T15:12:17Z"
+      },
+      {
         "version": "0.4.0.0",
         "changelog": "- New Low-end preset for old, slow devices: much smaller artwork at quality 60 (posters 240x360, backdrops 720 wide).\n- Download again now fetches the exact original when it can. From this version, Jellysquash notes where each new image was downloaded from and saves it in jellysquash-sources.json in its data folder. Artwork from before 0.4 still comes from the metadata providers.",
         "targetAbi": "12.4.0.0",
