@@ -22,6 +22,12 @@ MD5_A = "0123456789abcdef0123456789abcdef"
 MD5_B = "fedcba9876543210fedcba9876543210"
 
 
+class VersionFileTests(unittest.TestCase):
+    def test_version_file_is_a_release_version(self):
+        version = (ROOT / "VERSION").read_text().strip()
+        self.assertEqual(version_from_tag("v" + version), version + ".0")
+
+
 class PluginMetaTests(unittest.TestCase):
     def test_reads_repo_build_yaml(self):
         meta = read_build_yaml(BUILD_YAML)
