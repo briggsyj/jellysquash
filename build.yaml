@@ -11,6 +11,6 @@ overview: >-
   Resizes posters, backdrops, logos and other artwork to sensible sizes, with
   one row of settings per image type. JPEG stays JPEG, PNG becomes WebP.
   New artwork is optimised automatically.
-imageUrl: https://raw.githubusercontent.com/briggsyj/jellysquash/main/images/logo.png
+imageUrl: https://raw.githubusercontent.com/briggsyj/jellysquash/main/images/card.jpg
 artifacts:
   - Jellyfin.Plugin.Jellysquash.dll
