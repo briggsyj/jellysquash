@@ -1,36 +1,116 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Jellysquash">
   <defs>
     <linearGradient id="bell" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFB347"/>
-      <stop offset="1" stop-color="#F26B1D"/>
+      <stop offset="0" stop-color="#FFC45C"/>
+      <stop offset="0.5" stop-color="#FB8B2C"/>
+      <stop offset="1" stop-color="#E4501A"/>
     </linearGradient>
-    <linearGradient id="tent" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="tent" gradientUnits="userSpaceOnUse" x1="0" y1="290" x2="0" y2="490">
+      <stop offset="0" stop-color="#D9430F"/>
+      <stop offset="1" stop-color="#FFA54A"/>
+    </linearGradient>
+    <linearGradient id="arm" gradientUnits="userSpaceOnUse" x1="0" y1="290" x2="0" y2="450">
       <stop offset="0" stop-color="#F26B1D"/>
-      <stop offset="1" stop-color="#F26B1D" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#FFC977"/>
     </linearGradient>
+    <clipPath id="left"><rect x="0" y="0" width="256" height="512"/></clipPath>
   </defs>
-  <!-- squash marks -->
-  <g stroke="#F26B1D" stroke-width="10" stroke-linecap="round" opacity="0.55">
-    <line x1="166" y1="186" x2="346" y2="186"/>
-    <line x1="211" y1="160" x2="301" y2="160"/>
+  <!-- left half: full resolution -->
+  <g clip-path="url(#left)">
+  <g fill="none" stroke="url(#tent)" stroke-width="17" stroke-linecap="round">
+    <path d="M92 300 C64 340 112 372 84 412 C74 428 62 434 54 440"/>
+    <path d="M144 306 C116 350 168 386 138 432 C130 446 122 454 114 464"/>
+
+    <g transform="matrix(-1 0 0 1 512 0)">
+    <path d="M92 300 C64 340 112 372 84 412 C74 428 62 434 54 440"/>
+    <path d="M144 306 C116 350 168 386 138 432 C130 446 122 454 114 464"/>
+</g></g>
+  <g fill="url(#arm)">
+    <path d="M182 300 C166 334 206 352 186 386 C174 408 194 424 184 448 C214 436 222 412 214 392 C206 368 232 346 222 300 Z"/>
+
+    <g transform="matrix(-1 0 0 1 512 0)">
+    <path d="M182 300 C166 334 206 352 186 386 C174 408 194 424 184 448 C214 436 222 412 214 392 C206 368 232 346 222 300 Z"/>
+</g></g>
+  <path d="M238 304 C226 350 250 380 240 420 C238 440 246 456 256 470 C266 456 274 440 272 420 C262 380 286 350 274 304 Z" fill="url(#tent)"/>
+  <path d="M48 292 C48 136 138 44 256 44 C374 44 464 136 464 292 C464 316 436 324 412 306 C392 330 354 332 334 308 C314 332 276 332 256 308 C236 332 198 332 178 308 C158 332 120 330 100 306 C76 324 48 316 48 292 Z" fill="url(#bell)"/>
+  <path d="M66 282 C70 160 140 66 246 60" fill="none" stroke="#FFE3AE" stroke-width="7" stroke-linecap="round" opacity="0.75"/>
+  <path d="M108 190 C122 150 146 122 178 104" fill="none" stroke="#FFF6E3" stroke-width="17" stroke-linecap="round"/>
+  <circle cx="203" cy="92" r="8.5" fill="#FFF6E3"/>
+  <g fill="none" stroke="#C93F0E" stroke-width="5" stroke-linecap="round" opacity="0.5">
+    <path d="M100 292 C100 276 103 262 107 250"/>
+    <path d="M178 294 C177 284 177 276 178 268"/>
   </g>
-  <!-- splayed, short tentacles -->
-  <g fill="none" stroke="url(#tent)" stroke-width="16" stroke-linecap="round">
-    <path d="M110 318 q-18 10 -24 30 q-6 18 -28 24"/>
-    <path d="M186 322 q-14 14 0 28 q14 14 -4 30"/>
-    <path d="M256 324 q-14 14 0 28 q14 14 0 30"/>
-    <path d="M326 322 q14 14 0 28 q-14 14 4 30"/>
-    <path d="M402 318 q18 10 24 30 q6 18 28 24"/>
+  <ellipse cx="176" cy="212" rx="19" ry="25" fill="#4A1D08"/>
+  <circle cx="183" cy="203" r="7" fill="#FFF6E3"/>
+  <circle cx="170" cy="222" r="3.5" fill="#FFF6E3" opacity="0.8"/>
+  <ellipse cx="138" cy="246" rx="17" ry="9" fill="#FF6A3D" opacity="0.65"/>
+  <path d="M224 240 Q236 258 256 258" fill="none" stroke="#4A1D08" stroke-width="9" stroke-linecap="round"/>
   </g>
-  <!-- very squashed bell -->
-  <path d="M40 318 C40 248 150 218 256 218 C362 218 472 248 472 318
-           q-26 -12 -52 0 q-26 12 -52 0 q-26 -12 -52 0 q-26 12 -52 0
-           q-26 -12 -52 0 q-26 12 -52 0 q-26 -12 -52 0 q-26 12 -52 0 z"
-        fill="url(#bell)"/>
-  <!-- highlight -->
-  <path d="M100 262 C130 240 180 232 226 230" fill="none" stroke="#FFF3E0" stroke-width="12" stroke-linecap="round" opacity="0.7"/>
-  <!-- squished face -->
-  <ellipse cx="214" cy="278" rx="12" ry="6" fill="#5A2A0A"/>
-  <ellipse cx="298" cy="278" rx="12" ry="6" fill="#5A2A0A"/>
-  <path d="M240 294 q16 8 32 0" fill="none" stroke="#5A2A0A" stroke-width="7" stroke-linecap="round"/>
+  <!-- right half: the same jellyfish at very low resolution, 32px blocks -->
+  <g shape-rendering="crispEdges">
+    <rect x="256" y="44" width="32" height="32" fill="#FFC45C"/>
+    <rect x="288" y="44" width="32" height="32" fill="#FFC45C"/>
+    <rect x="320" y="44" width="32" height="32" fill="#FFA741"/>
+    <rect x="256" y="76" width="32" height="32" fill="#FFC45C"/>
+    <rect x="288" y="76" width="32" height="32" fill="#FFA741"/>
+    <rect x="320" y="76" width="32" height="32" fill="#FFA741"/>
+    <rect x="352" y="76" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="256" y="108" width="32" height="32" fill="#FFA741"/>
+    <rect x="288" y="108" width="32" height="32" fill="#FFA741"/>
+    <rect x="320" y="108" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="352" y="108" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="384" y="108" width="32" height="32" fill="#F26B1D"/>
+    <rect x="256" y="140" width="32" height="32" fill="#FFA741"/>
+    <rect x="288" y="140" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="320" y="140" width="32" height="32" fill="#FFA741"/>
+    <rect x="352" y="140" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="384" y="140" width="32" height="32" fill="#F26B1D"/>
+    <rect x="416" y="140" width="32" height="32" fill="#F26B1D"/>
+    <rect x="256" y="172" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="288" y="172" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="320" y="172" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="352" y="172" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="384" y="172" width="32" height="32" fill="#F26B1D"/>
+    <rect x="416" y="172" width="32" height="32" fill="#F26B1D"/>
+    <rect x="256" y="204" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="288" y="204" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="320" y="204" width="32" height="32" fill="#4A1D08"/>
+    <rect x="352" y="204" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="384" y="204" width="32" height="32" fill="#F26B1D"/>
+    <rect x="416" y="204" width="32" height="32" fill="#F26B1D"/>
+    <rect x="256" y="236" width="32" height="32" fill="#4A1D08"/>
+    <rect x="288" y="236" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="320" y="236" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="352" y="236" width="32" height="32" fill="#FF6A3D"/>
+    <rect x="384" y="236" width="32" height="32" fill="#F26B1D"/>
+    <rect x="416" y="236" width="32" height="32" fill="#F26B1D"/>
+    <rect x="448" y="236" width="32" height="32" fill="#D9480F"/>
+    <rect x="256" y="268" width="32" height="32" fill="#F26B1D"/>
+    <rect x="288" y="268" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="320" y="268" width="32" height="32" fill="#F26B1D"/>
+    <rect x="352" y="268" width="32" height="32" fill="#F26B1D"/>
+    <rect x="384" y="268" width="32" height="32" fill="#F26B1D"/>
+    <rect x="416" y="268" width="32" height="32" fill="#D9480F"/>
+    <rect x="448" y="268" width="32" height="32" fill="#F26B1D"/>
+    <rect x="256" y="300" width="32" height="32" fill="#D9480F"/>
+    <rect x="288" y="300" width="32" height="32" fill="#F26B1D"/>
+    <rect x="320" y="300" width="32" height="32" fill="#D9480F"/>
+    <rect x="352" y="300" width="32" height="32" fill="#F26B1D"/>
+    <rect x="384" y="300" width="32" height="32" fill="#D9480F"/>
+    <rect x="416" y="300" width="32" height="32" fill="#F26B1D"/>
+    <rect x="448" y="300" width="32" height="32" fill="#D9480F"/>
+    <rect x="256" y="332" width="32" height="32" fill="#D9480F"/>
+    <rect x="320" y="332" width="32" height="32" fill="#F26B1D"/>
+    <rect x="384" y="332" width="32" height="32" fill="#D9480F"/>
+    <rect x="448" y="332" width="32" height="32" fill="#F26B1D"/>
+    <rect x="256" y="364" width="32" height="32" fill="#F26B1D"/>
+    <rect x="320" y="364" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="384" y="364" width="32" height="32" fill="#F26B1D"/>
+    <rect x="448" y="364" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="256" y="396" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="320" y="396" width="32" height="32" fill="#FFA54A"/>
+    <rect x="384" y="396" width="32" height="32" fill="#FB8B2C"/>
+    <rect x="256" y="428" width="32" height="32" fill="#FFA54A"/>
+    <rect x="320" y="428" width="32" height="32" fill="#FFC977"/>
+  </g>
 </svg>
