@@ -30,10 +30,11 @@ parallel. Empty SHALL mean 1 per 2 CPU cores, at least 1.
 ## MODIFIED Requirements
 
 ### Requirement: Replace only when smaller
-The system SHALL replace an image only when the new file is at least "Replace
-only if smaller by" percent (default 10) smaller than the original. A format
-change required by transparency or the row's format SHALL only need to be no
-larger than the original.
+The system SHALL replace an image re-encoded at the same size and format only
+when the new file is at least "Replace only if smaller by" percent (default
+10) smaller than the original. A resized image, or a format change required by
+transparency or the row's format, SHALL only need to be no larger than the
+original.
 
 #### Scenario: Re-encode is larger
 - **WHEN** a resized image comes out larger than the original

@@ -115,3 +115,10 @@ limits, Advanced (accordion). Empty size boxes show the derived value or
   transparency, are renamed.
 - v0.1.0 settings are lost on upgrade. Acceptable for a 0.x release; noted in
   the release notes.
+
+## Notes from implementation
+
+- D5: a resized image is replaced whenever it is no larger; the 10% minimum applies to same-size, same-format re-encodes.
+- D6: chapter images always keep their format, so they are never renamed.
+- D10: Needs attention entries whose file no longer exists are dropped when the report is read.
+- New library items raise an image update in Jellyfin 12.4, so artwork found by the first library scan is optimised automatically.

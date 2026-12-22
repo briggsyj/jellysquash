@@ -56,7 +56,7 @@ the same report when it finishes.
 
 #### Scenario: Estimate basis
 - **WHEN** an image needing a resize is reported
-- **THEN** its estimated size comes from scaling its current size by the pixel ratio of target to original, capped at its current size
+- **THEN** its estimated size comes from scaling its current size by the pixel ratio of target to original, capped at its current size and its "Shrink if over" size
 
 #### Scenario: In-limit backdrops
 - **WHEN** a backdrop is within its box, in its target format and under its "Shrink if over" size
