@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
+using System.Security.Cryptography;
 using System.Threading;
 using Jellyfin.Plugin.Jellysquash.Configuration;
+using Jellyfin.Plugin.Jellysquash.Reporting;
 using Jellyfin.Plugin.Jellysquash.Rules;
 using Jellyfin.Plugin.Jellysquash.Sources;
 using Microsoft.Extensions.Logging;
@@ -21,6 +23,7 @@ public class ArtworkOptimiser
     private readonly Func<PluginConfiguration> _config;
     private readonly IArtworkRecordUpdater _records;
     private readonly RecentDownloads? _downloads;
+    private readonly UserChoices? _choices;
     private readonly ILogger<ArtworkOptimiser> _logger;
 
     /// <summary>
@@ -30,8 +33,10 @@ public class ArtworkOptimiser
     /// <param name="records">Updates Jellyfin's record after a format change.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="downloads">Recent downloads, to find where an original came from.</param>
-    public ArtworkOptimiser(Func<PluginConfiguration> config, IArtworkRecordUpdater records, ILogger<ArtworkOptimiser> logger, RecentDownloads? downloads = null)
+    /// <param name="choices">Ignored pictures, which are left alone.</param>
+    public ArtworkOptimiser(Func<PluginConfiguration> config, IArtworkRecordUpdater records, ILogger<ArtworkOptimiser> logger, RecentDownloads? downloads = null, UserChoices? choices = null)
     {
+        _choices = choices;
         _config = config;
         _records = records;
         _logger = logger;
@@ -51,7 +56,7 @@ public class ArtworkOptimiser
     public FileResult Examine(ArtworkImage image)
     {
         ArgumentNullException.ThrowIfNull(image);
-        if (PathRules.IsInRecycleBin(image.Path) || PathRules.IsTempFile(image.Path))
+        if (PathRules.IsInRecycleBin(image.Path) || PathRules.IsTempFile(image.Path) || _choices?.IsIgnored(image.Path) == true)
         {
             return Log(new FileResult(image, FileOutcome.Excluded));
         }
@@ -106,7 +111,7 @@ public class ArtworkOptimiser
     public FileResult Optimise(ArtworkImage image, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(image);
-        if (PathRules.IsInRecycleBin(image.Path) || PathRules.IsTempFile(image.Path))
+        if (PathRules.IsInRecycleBin(image.Path) || PathRules.IsTempFile(image.Path) || _choices?.IsIgnored(image.Path) == true)
         {
             return Log(new FileResult(image, FileOutcome.Excluded));
         }
@@ -119,6 +124,128 @@ public class ArtworkOptimiser
         try
         {
             return Log(OptimiseCore(image, cancellationToken));
+        }
+        finally
+        {
+            _inProgress.TryRemove(image.Path, out _);
+        }
+    }
+
+    /// <summary>
+    /// Encodes an image at a chosen width and quality without saving it, for the administrator to look at.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="width">Wanted width; the height keeps the shape. Never enlarges.</param>
+    /// <param name="quality">JPEG or WebP quality, 1-100 (not used for PNG).</param>
+    /// <returns>The attempt.</returns>
+    public RecompressAttempt Recompress(ArtworkImage image, int width, int quality)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        byte[] original;
+        try
+        {
+            original = File.ReadAllBytes(image.Path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return RecompressAttempt.Failure(FileError(ex));
+        }
+
+        using var data = SKData.CreateCopy(original);
+        using var codec = SKCodec.Create(data);
+        if (codec is null || !IsSupported(codec.EncodedFormat))
+        {
+            return RecompressAttempt.Failure("Could not be read");
+        }
+
+        using var decoded = Decode(codec, out var decodeError);
+        if (decoded is null)
+        {
+            return RecompressAttempt.Failure(decodeError!);
+        }
+
+        var rule = RuleFor(image.Kind);
+        var source = ToOutput(codec.EncodedFormat);
+        var (target, _) = TargetFor(image, rule, source, decoded);
+        var newWidth = Math.Clamp(width, 1, decoded.Width);
+        var newHeight = newWidth == decoded.Width ? decoded.Height : Math.Max(1, (int)Math.Round((double)decoded.Height * newWidth / decoded.Width, MidpointRounding.AwayFromZero));
+        byte[] content;
+        try
+        {
+            // A chosen quality means lossy, also for WebP that would otherwise be lossless.
+            content = EncodeAt(decoded, newWidth, newHeight, target, Math.Clamp(quality, 1, 100), lossless: false);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return RecompressAttempt.Failure(ex.Message);
+        }
+
+        return new RecompressAttempt(newWidth, newHeight, content, target, rule.ShrinkOverBytes, Convert.ToHexString(SHA256.HashData(original)), decoded.Width, decoded.Height, original.LongLength, null);
+    }
+
+    /// <summary>
+    /// Saves a recompression the administrator approved. It must be under the size limit, and the file
+    /// must still be the one that was previewed.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="width">The previewed width.</param>
+    /// <param name="quality">The previewed quality.</param>
+    /// <param name="stamp">The previewed <see cref="RecompressAttempt.Stamp"/>.</param>
+    /// <param name="cancellationToken">Cancellation token, honoured before the file is replaced.</param>
+    /// <returns>The result.</returns>
+    public FileResult SaveRecompressed(ArtworkImage image, int width, int quality, string stamp, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        if (!_inProgress.TryAdd(image.Path, 0))
+        {
+            return Log(new FileResult(image, FileOutcome.Busy));
+        }
+
+        try
+        {
+            var attempt = Recompress(image, width, quality);
+            if (attempt.Error is not null)
+            {
+                return Log(new FileResult(image, FileOutcome.Failed, Error: attempt.Error));
+            }
+
+            if (!string.Equals(attempt.Stamp, stamp, StringComparison.Ordinal))
+            {
+                return Log(new FileResult(image, FileOutcome.Failed, Error: "The picture changed since the preview. Try again."));
+            }
+
+            if (!attempt.Met)
+            {
+                return Log(new FileResult(image, FileOutcome.Failed, Error: "Still over the size limit"));
+            }
+
+            using var codec = SKCodec.Create(image.Path);
+            var source = ToOutput(codec.EncodedFormat);
+            var newPath = attempt.Format == source ? null : Path.ChangeExtension(image.Path, ExtensionOf(attempt.Format));
+            var result = new FileResult(image, FileOutcome.Optimised, attempt.OriginalWidth, attempt.OriginalHeight, attempt.OriginalBytes, attempt.Width, attempt.Height, attempt.Content.LongLength)
+            {
+                NewPath = newPath,
+                NewFormat = attempt.Format,
+                TargetBytes = attempt.TargetBytes,
+            };
+            try
+            {
+                if (newPath is null)
+                {
+                    ReplaceAtomically(image.Path, attempt.Content, cancellationToken);
+                    UpdateRecord(image, attempt.Width, attempt.Height);
+                }
+                else
+                {
+                    WriteConverted(image, newPath, attempt.Content, attempt.Width, attempt.Height, cancellationToken);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return Log(result with { Outcome = FileOutcome.Failed, Error = FileError(ex), NewPath = null });
+            }
+
+            return Log(result);
         }
         finally
         {
@@ -244,25 +371,7 @@ public class ArtworkOptimiser
             return baseResult with { Outcome = FileOutcome.Failed, Error = decodeError };
         }
 
-        // Transparent images are never saved as JPEG (design D3). Chapter images keep their format.
-        var target = rule.Format == OutputFormat.Jpeg && !IsOpaque(decoded) ? OutputFormat.Webp : rule.Format;
-        if (image.Kind == ArtworkKind.Chapter)
-        {
-            target = source;
-        }
-
-        string? newPath = null;
-        if (target != source)
-        {
-            newPath = Path.ChangeExtension(path, ExtensionOf(target));
-            if (File.Exists(newPath))
-            {
-                // Never overwrite another file: keep the current format instead.
-                _logger.LogDebug("Jellysquash: {Path} kept as {Format}: {NewPath} already exists", path, source, newPath);
-                target = source;
-                newPath = null;
-            }
-        }
+        var (target, newPath) = TargetFor(image, rule, source, decoded);
 
         if (!resize && small && target == source)
         {
@@ -328,6 +437,28 @@ public class ArtworkOptimiser
         }
 
         return result with { Outcome = FileOutcome.Optimised, NewPath = newPath, OverTarget = best.LongLength > rule.ShrinkOverBytes };
+    }
+
+    /// <summary>The output format, and the new path when it changes.</summary>
+    private (OutputFormat Target, string? NewPath) TargetFor(ArtworkImage image, SizingRule rule, OutputFormat source, SKBitmap decoded)
+    {
+        // Chapter images keep their format. Transparent images are never saved as JPEG (design D3).
+        var target = image.Kind == ArtworkKind.Chapter ? source
+            : rule.Format == OutputFormat.Jpeg && !IsOpaque(decoded) ? OutputFormat.Webp : rule.Format;
+        if (target == source)
+        {
+            return (target, null);
+        }
+
+        var newPath = Path.ChangeExtension(image.Path, ExtensionOf(target));
+        if (File.Exists(newPath))
+        {
+            // Never overwrite another file: keep the current format instead.
+            _logger.LogDebug("Jellysquash: {Path} kept as {Format}: {NewPath} already exists", image.Path, source, newPath);
+            return (source, null);
+        }
+
+        return (target, newPath);
     }
 
     /// <summary>Writes the new file, points Jellyfin at it, then deletes the old file (design D6).</summary>

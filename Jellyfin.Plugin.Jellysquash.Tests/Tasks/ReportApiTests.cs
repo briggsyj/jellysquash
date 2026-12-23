@@ -28,7 +28,7 @@ public sealed class ReportApiTests : IDisposable
         var tasks = Substitute.For<ITaskManager>();
         tasks.ScheduledTasks.Returns([]);
         config ??= new PluginConfiguration();
-        return new JellysquashController(store, new ActivityStore(() => Data), new ShrunkFiles(() => Data), new RedownloadReportStore(() => Data), tasks, new Jellyfin.Plugin.Jellysquash.Library.RedownloadScope(() => "/"), () => config);
+        return new JellysquashController(store, new ActivityStore(() => Data), new ShrunkFiles(() => Data), new RedownloadReportStore(() => Data), tasks, new Jellyfin.Plugin.Jellysquash.Library.RedownloadScope(() => "/"), () => config, new UserChoices(() => Data), null!);
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed class ReportApiTests : IDisposable
         var tasks = Substitute.For<ITaskManager>();
         tasks.ScheduledTasks.Returns([scan]);
         var config = new PluginConfiguration();
-        var controller = new JellysquashController(new ScanReportStore(() => Data), new ActivityStore(() => Data), new ShrunkFiles(() => Data), new RedownloadReportStore(() => Data), tasks, new Jellyfin.Plugin.Jellysquash.Library.RedownloadScope(() => "/"), () => config);
+        var controller = new JellysquashController(new ScanReportStore(() => Data), new ActivityStore(() => Data), new ShrunkFiles(() => Data), new RedownloadReportStore(() => Data), tasks, new Jellyfin.Plugin.Jellysquash.Library.RedownloadScope(() => "/"), () => config, new UserChoices(() => Data), null!);
 
         Assert.IsType<Microsoft.AspNetCore.Mvc.NotFoundResult>(controller.Start("Nope"));
         Assert.IsType<Microsoft.AspNetCore.Mvc.NoContentResult>(controller.Start("scan"));

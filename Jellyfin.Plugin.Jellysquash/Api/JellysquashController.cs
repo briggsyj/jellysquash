@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Mime;
+using System.Threading;
+using Jellyfin.Plugin.Jellysquash.Attention;
 using Jellyfin.Plugin.Jellysquash.Configuration;
 using Jellyfin.Plugin.Jellysquash.Library;
 using Jellyfin.Plugin.Jellysquash.Reporting;
@@ -14,6 +16,17 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Jellyfin.Plugin.Jellysquash.Api;
+
+/// <summary>A picture under Needs attention.</summary>
+/// <param name="Path">File path.</param>
+public sealed record AttentionRequest(string Path);
+
+/// <summary>A recompression to preview or save.</summary>
+/// <param name="Path">File path.</param>
+/// <param name="Width">Width.</param>
+/// <param name="Quality">Quality.</param>
+/// <param name="Stamp">The preview's stamp, when saving.</param>
+public sealed record RecompressRequest(string Path, int Width, int Quality, string? Stamp = null);
 
 /// <summary>One row's fixed facts for the settings page.</summary>
 /// <param name="Kind">Row.</param>
@@ -56,7 +69,8 @@ public sealed record RedownloadSummary(int Count, int Estimated, Dictionary<Artw
 /// <param name="Running">The Jellysquash task running now, or <c>null</c>.</param>
 /// <param name="Redownload">Images that could be downloaded again.</param>
 /// <param name="LastRedownload">Result of the last "Download artwork again", or <c>null</c>.</param>
-public sealed record ActivityReport(ScanReport? LastScan, long ImagesOptimised, long BytesSaved, int Failed, IReadOnlyList<ActivityEntry> Recent, IReadOnlyList<AttentionEntry> NeedsAttention, bool ScanUpToDate, RunningTask? Running, RedownloadSummary Redownload, RedownloadReport? LastRedownload);
+/// <param name="Ignored">Images the administrator ignored, newest first.</param>
+public sealed record ActivityReport(ScanReport? LastScan, long ImagesOptimised, long BytesSaved, int Failed, IReadOnlyList<ActivityEntry> Recent, IReadOnlyList<AttentionEntry> NeedsAttention, bool ScanUpToDate, RunningTask? Running, RedownloadSummary Redownload, RedownloadReport? LastRedownload, IReadOnlyList<AttentionEntry> Ignored);
 
 /// <summary>
 /// Serves reports and row facts to the settings page. Administrators only.
@@ -80,6 +94,8 @@ public class JellysquashController : ControllerBase
     private readonly ITaskManager _taskManager;
     private readonly RedownloadScope _scope;
     private readonly Func<PluginConfiguration> _config;
+    private readonly UserChoices _choices;
+    private readonly AttentionService _attention;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JellysquashController"/> class.
@@ -91,8 +107,12 @@ public class JellysquashController : ControllerBase
     /// <param name="taskManager">Task manager.</param>
     /// <param name="scope">Which images can be downloaded again.</param>
     /// <param name="config">Settings.</param>
-    public JellysquashController(ScanReportStore store, ActivityStore activity, ShrunkFiles shrunk, RedownloadReportStore redownload, ITaskManager taskManager, RedownloadScope scope, Func<PluginConfiguration> config)
+    /// <param name="choices">Ignored images.</param>
+    /// <param name="attention">Actions on images that need attention.</param>
+    public JellysquashController(ScanReportStore store, ActivityStore activity, ShrunkFiles shrunk, RedownloadReportStore redownload, ITaskManager taskManager, RedownloadScope scope, Func<PluginConfiguration> config, UserChoices choices, AttentionService attention)
     {
+        _choices = choices;
+        _attention = attention;
         _store = store;
         _activity = activity;
         _shrunk = shrunk;
@@ -114,7 +134,7 @@ public class JellysquashController : ControllerBase
         var attention = data.NeedsAttention.Values.OrderByDescending(a => a.TimeUtc).ToList();
         var config = _config();
         var scan = _store.Load();
-        var candidates = RedownloadArtworkTask.Candidates(_shrunk, _scope, config);
+        var candidates = RedownloadArtworkTask.Candidates(_shrunk, _scope, config, _choices);
         return new ActivityReport(
             scan,
             data.LibraryImages,
@@ -128,7 +148,8 @@ public class JellysquashController : ControllerBase
                 candidates.Count,
                 candidates.Count(c => c.Entry.Estimated),
                 candidates.GroupBy(c => c.Entry.Kind).ToDictionary(g => g.Key, g => g.Count())),
-            _redownload.Load());
+            _redownload.Load(),
+            _choices.Ignored());
     }
 
     /// <summary>Starts a Jellysquash task: Scan, Optimise or Redownload.</summary>
@@ -170,6 +191,110 @@ public class JellysquashController : ControllerBase
         }
 
         return NoContent();
+    }
+
+    /// <summary>Gets a picture under Needs attention, to recompress it.</summary>
+    /// <param name="path">File path.</param>
+    /// <response code="200">Done.</response>
+    /// <response code="409">It cannot be done; the body says why.</response>
+    /// <returns>The picture.</returns>
+    [HttpGet("Attention/Picture")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public ActionResult<CurrentPicture> Picture([FromQuery] string path)
+    {
+        try
+        {
+            return _attention.Current(path);
+        }
+        catch (AttentionException ex)
+        {
+            return Conflict(ex.Message);
+        }
+    }
+
+    /// <summary>Recompresses a picture without saving it.</summary>
+    /// <param name="request">The picture.</param>
+    /// <response code="200">Done.</response>
+    /// <response code="409">It cannot be done; the body says why.</response>
+    /// <returns>The picture.</returns>
+    [HttpPost("Attention/Preview")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public ActionResult<PicturePreview> Preview([FromBody] RecompressRequest request)
+    {
+        try
+        {
+            return _attention.Preview(request.Path, request.Width, request.Quality);
+        }
+        catch (AttentionException ex)
+        {
+            return Conflict(ex.Message);
+        }
+    }
+
+    /// <summary>Saves a previewed recompression.</summary>
+    /// <param name="request">The picture.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <response code="204">Done.</response>
+    /// <response code="409">It cannot be done; the body says why.</response>
+    /// <returns>No content.</returns>
+    [HttpPost("Attention/Save")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public ActionResult Save([FromBody] RecompressRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            _attention.Save(request.Path, request.Width, request.Quality, request.Stamp ?? string.Empty, cancellationToken);
+            return NoContent();
+        }
+        catch (AttentionException ex)
+        {
+            return Conflict(ex.Message);
+        }
+    }
+
+    /// <summary>Ignores a picture until it changes.</summary>
+    /// <param name="request">The picture.</param>
+    /// <response code="204">Done.</response>
+    /// <response code="409">It cannot be done; the body says why.</response>
+    /// <returns>No content.</returns>
+    [HttpPost("Attention/Ignore")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public ActionResult Ignore([FromBody] AttentionRequest request)
+    {
+        try
+        {
+            _attention.Ignore(request.Path);
+            return NoContent();
+        }
+        catch (AttentionException ex)
+        {
+            return Conflict(ex.Message);
+        }
+    }
+
+    /// <summary>Lists an ignored picture again.</summary>
+    /// <param name="request">The picture.</param>
+    /// <response code="204">Done.</response>
+    /// <response code="409">It cannot be done; the body says why.</response>
+    /// <returns>No content.</returns>
+    [HttpPost("Attention/Restore")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public ActionResult Restore([FromBody] AttentionRequest request)
+    {
+        try
+        {
+            _attention.Restore(request.Path);
+            return NoContent();
+        }
+        catch (AttentionException ex)
+        {
+            return Conflict(ex.Message);
+        }
     }
 
     private IEnumerable<IScheduledTaskWorker> Workers() => _taskManager.ScheduledTasks.Where(w => _taskKeys.ContainsValue(w.ScheduledTask.Key));

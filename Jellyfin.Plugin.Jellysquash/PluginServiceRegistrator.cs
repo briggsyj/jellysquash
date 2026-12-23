@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Jellyfin.Plugin.Jellysquash.Attention;
 using Jellyfin.Plugin.Jellysquash.AutoOptimise;
 using Jellyfin.Plugin.Jellysquash.Configuration;
 using Jellyfin.Plugin.Jellysquash.Imaging;
@@ -37,6 +38,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton(sp => new ArtworkSources(DataFolder(sp)));
         serviceCollection.AddSingleton(sp => new ShrunkFiles(DataFolder(sp), sp.GetRequiredService<ArtworkSources>()));
         serviceCollection.AddSingleton(sp => new RedownloadReportStore(DataFolder(sp)));
+        serviceCollection.AddSingleton(sp => new UserChoices(DataFolder(sp)));
+        serviceCollection.AddSingleton<IArtworkLocator, ArtworkLocator>();
+        serviceCollection.AddSingleton<AttentionService>();
         serviceCollection.AddSingleton<RecentDownloads>();
         serviceCollection.AddSingleton<IHttpMessageHandlerBuilderFilter, DownloadWatcherFilter>();
         serviceCollection.AddHostedService<AutoOptimiseService>();
