@@ -1,0 +1,3 @@
+- [x] Check size and format from the file's contents
+- [x] Admin-only endpoint and Overview card
+- [x] Tests, README, check on Jellyfin 12.4

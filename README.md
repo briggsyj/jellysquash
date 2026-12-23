@@ -102,6 +102,12 @@ the smallest size allowed. For an oversized picture you can:
 
 A picture you ignored or recompressed by hand is never downloaded again over your choice.
 
+## Profile pictures
+
+**Overview** lists users whose profile picture is over 100 KB, or is not a JPEG, PNG or WebP.
+A JPEG or WebP of about 300 × 300 is plenty. Jellysquash only tells you: it never changes a
+profile picture.
+
 ## Settings
 
 **Configuration** tab:
@@ -136,8 +142,8 @@ Preset values (width and "Shrink if over"; quality 60 for Low-end, 70 for the re
 | Screenshot, Menu | 480 · 40 KB | 960 · 120 KB | 1280 · 200 KB | 1280 · 200 KB | 1920 · 450 KB |
 | Chapter | 320 · 25 KB | 480 · 80 KB | 640 · 150 KB | 640 · 150 KB | 960 · 280 KB |
 
-JPEG is used unless a row says otherwise. User profile pictures and anything in a `#recycle`
-folder are never touched. Chapter images keep their format.
+JPEG is used unless a row says otherwise. Profile pictures and anything in a `#recycle` folder are
+never touched. Chapter images keep their format.
 
 **Advanced:** "Never shrink below (%)" (75) and "Replace only if smaller by (%)" (10).
 
