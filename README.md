@@ -1,4 +1,4 @@
-<p align="center"><img src="images/logo.png" alt="Jellysquash logo: an orange jellyfish" width="200"></p>
+<p align="center"><img src="images/banner.jpg" alt="Jellysquash banner: an orange jellyfish, sharp on the left half and low resolution on the right" width="100%"></p>
 
 # Jellysquash
 
