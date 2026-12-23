@@ -73,6 +73,12 @@
                         <div class="jsq-tile"><span class="jsq-muted">Needs attention</span><b id="jsqAttentionCount">0</b><span class="jsq-muted jsq-small">Failed, or over the limit at the smallest size</span></div>
                     </div>
 
+                    <div class="jsq-card" id="jsqProfiles" hidden>
+                        <h3 class="jsq-warn">Profile pictures to replace</h3>
+                        <p class="jsq-muted jsq-small">Over 100 KB, or not JPEG, PNG or WebP. Use a JPEG or WebP, about 300 × 300. Jellysquash doesn't change profile pictures.</p>
+                        <ul class="jsq-list" id="jsqProfileRows"></ul>
+                    </div>
+
                     <div id="jsqRedownloadBanner" class="jsq-card jsq-banner jsq-row jsq-between" hidden>
                         <span id="jsqRedownloadText"></span>
                         <button is="emby-button" type="button" id="jsqRedownloadButton" class="raised emby-button"><span>Download again&#8230;</span></button>
@@ -697,7 +703,23 @@
                     return getJson('Jellysquash/Report').then(renderReport);
                 }
 
+                function renderProfiles(warnings) {
+                    var list = $('#jsqProfileRows');
+                    list.innerHTML = '';
+                    warnings.forEach(function (w) {
+                        var li = el('li');
+                        var link = el('a', w.UserName, 'button-link');
+                        link.href = '#/dashboard/users/' + encodeURIComponent(w.UserId.replace(/-/g, '')) + '/profile';
+                        li.appendChild(link);
+                        var size = w.Bytes >= 1048576 ? (w.Bytes / 1048576).toFixed(1) + ' MB' : kb(Math.max(w.Bytes, 1024));
+                        li.appendChild(el('span', (w.Format === 'Unknown' ? 'Unknown format' : w.Format) + ' \u00b7 ' + size, 'jsq-muted jsq-small'));
+                        list.appendChild(li);
+                    });
+                    $('#jsqProfiles').hidden = !warnings.length;
+                }
+
                 page.addEventListener('pageshow', function () {
+                    getJson('Jellysquash/ProfilePictures').then(renderProfiles);
                     Dashboard.showLoadingMsg();
                     getJson('Jellysquash/Info').then(function (data) {
                         info = data;
