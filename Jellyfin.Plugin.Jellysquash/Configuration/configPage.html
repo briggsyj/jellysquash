@@ -55,6 +55,17 @@
             #JellysquashConfigPage .jsq-list { list-style: none; margin: 0; padding: 0; }
             #JellysquashConfigPage .jsq-list li { display: flex; justify-content: space-between; gap: 1em; padding: .35em 0; border-bottom: 1px solid rgba(255,255,255,.06); }
             #JellysquashConfigPage .button-danger { background: #c33; color: #fff; }
+            #JellysquashConfigPage .jsq-attention li { flex-wrap: wrap; align-items: center; row-gap: .2em; }
+            #JellysquashConfigPage #jsqAttentionRows li > span:first-child { flex-basis: 100%; }
+            #JellysquashConfigPage .jsq-attention li > :last-child:not(:first-child) { margin-left: auto; }
+            #JellysquashConfigPage .jsq-link { background: none; border: 0; padding: 0; color: #00a4dc; font: inherit; cursor: pointer; }
+            #JellysquashConfigPage .jsq-ignored { margin-top: .8em; }
+            #JellysquashConfigPage .jsq-ignored summary { cursor: pointer; }
+            #JellysquashConfigPage .jsq-dialog.jsq-wide { max-width: 60em; max-height: 92vh; overflow-y: auto; }
+            #JellysquashConfigPage .jsq-dialog .jsq-fields { justify-content: flex-start; }
+            #JellysquashConfigPage .jsq-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); gap: 1em; }
+            #JellysquashConfigPage .jsq-compare figure { margin: 0; }
+            #JellysquashConfigPage .jsq-compare img { width: 100%; max-height: 55vh; object-fit: contain; background: repeating-conic-gradient(#333 0 25%, #222 0 50%) 0 0 / 1.2em 1.2em; }
         </style>
         <div data-role="content">
             <div class="content-primary">
@@ -119,8 +130,12 @@
                     <div class="jsq-grid3">
                         <div class="jsq-card">
                             <h3>Needs attention</h3>
-                            <p class="jsq-muted jsq-small">Open the item to choose a different image.</p>
-                            <ul class="jsq-list" id="jsqAttentionRows"></ul>
+                            <p class="jsq-muted jsq-small">Recompress a picture, ignore it, or open the item to choose a different image.</p>
+                            <ul class="jsq-list jsq-attention" id="jsqAttentionRows"></ul>
+                            <details class="jsq-ignored" id="jsqIgnored" hidden>
+                                <summary class="jsq-muted jsq-small" id="jsqIgnoredCount"></summary>
+                                <ul class="jsq-list jsq-attention" id="jsqIgnoredRows"></ul>
+                            </details>
                         </div>
                         <div class="jsq-card">
                             <h3>Recent activity</h3>
@@ -572,6 +587,203 @@
 
                 $('#jsqRedownloadButton').addEventListener('click', redownloadDialog);
 
+                // ---------- Needs attention ----------
+                function itemName(a) { return (a.ItemName || fileName(a.Path)) + ' \u00b7 ' + (labels[a.Kind] || a.Kind); }
+
+                function attentionRow(a) {
+                    var li = el('li');
+                    var name = el('span');
+                    if (a.ItemId && !/^0+$/.test(a.ItemId.replace(/-/g, ''))) {
+                        var link = el('a', itemName(a));
+                        link.href = '#/details?id=' + encodeURIComponent(a.ItemId.replace(/-/g, ''));
+                        link.className = 'button-link';
+                        name.appendChild(link);
+                    } else {
+                        name.textContent = itemName(a);
+                    }
+                    name.title = a.Path;
+                    li.appendChild(name);
+                    return li;
+                }
+
+                function linkButton(text, onClick) {
+                    var btn = el('button', text, 'jsq-link');
+                    btn.type = 'button';
+                    btn.addEventListener('click', onClick);
+                    return btn;
+                }
+
+                // Resolves with the response; a refusal shows the server's reason.
+                function attentionPost(action, body) {
+                    var request = { type: 'POST', url: ApiClient.getUrl('Jellysquash/Attention/' + action), data: JSON.stringify(body), contentType: 'application/json' };
+                    if (action === 'Preview') { request.dataType = 'json'; }
+                    return ApiClient.ajax(request);
+                }
+
+                function reason(error) {
+                    var fallback = 'That did not work. See the Jellyfin log.';
+                    if (!error || !error.text) { return Promise.resolve(fallback); }
+                    return error.text().then(function (text) {
+                        try { text = JSON.parse(text); } catch (e) { /* plain text */ }
+                        return typeof text === 'string' && text && error.status === 409 ? text : fallback;
+                    }, function () { return fallback; });
+                }
+
+                function attentionAction(action, a) {
+                    attentionPost(action, { Path: a.Path }).then(refresh, function (error) {
+                        reason(error).then(function (message) { Dashboard.alert(message); refresh(); });
+                    });
+                }
+
+                // Choose a width and quality, try it, look at the result, then save it.
+                function recompressDialog(a) {
+                    Dashboard.showLoadingMsg();
+                    getJson('Jellysquash/Attention/Picture?path=' + encodeURIComponent(a.Path)).then(function (current) {
+                        Dashboard.hideLoadingMsg();
+                        showRecompress(a, current);
+                    }, function (error) {
+                        Dashboard.hideLoadingMsg();
+                        reason(error).then(function (message) { Dashboard.alert(message); });
+                    });
+                }
+
+                function numberField(label, value, min, max) {
+                    var wrap = el('label', null, 'jsq-row');
+                    wrap.appendChild(el('span', label));
+                    var input = el('input', null, 'jsq-num');
+                    input.type = 'number';
+                    input.min = min;
+                    input.max = max;
+                    input.value = value;
+                    wrap.appendChild(input);
+                    return { wrap: wrap, input: input };
+                }
+
+                function figure(title, picture, detail) {
+                    var fig = el('figure');
+                    var img = el('img');
+                    img.src = picture;
+                    img.alt = title;
+                    fig.appendChild(img);
+                    fig.appendChild(el('figcaption', title + ': ' + detail, 'jsq-muted jsq-small'));
+                    return fig;
+                }
+
+                function showRecompress(a, current) {
+                    var size = function (w, h, bytes) { return w + ' \u00d7 ' + h + ', ' + kb(bytes); };
+                    var modal = el('div', null, 'jsq-modal');
+                    var box = el('div', null, 'jsq-dialog jsq-wide');
+                    box.setAttribute('role', 'dialog');
+                    box.setAttribute('aria-modal', 'true');
+                    box.appendChild(el('h3', 'Recompress ' + itemName(a)));
+                    box.appendChild(el('p', 'Now ' + size(current.Width, current.Height, current.Bytes) + '. The limit is ' + kb(current.TargetBytes) + '.', 'jsq-muted'));
+
+                    var fields = el('div', null, 'jsq-row jsq-fields');
+                    var width = numberField('Width (px)', current.SuggestedWidth, 1, current.Width);
+                    var height = el('span', null, 'jsq-muted jsq-small');
+                    var quality = numberField('Quality (1\u2013100)', current.Quality, 1, 100);
+                    quality.input.disabled = !current.HasQuality;
+                    fields.appendChild(width.wrap);
+                    fields.appendChild(height);
+                    fields.appendChild(quality.wrap);
+                    box.appendChild(fields);
+                    if (!current.HasQuality) { box.appendChild(el('p', 'PNG has no quality setting: only the width changes the size.', 'jsq-muted jsq-small')); }
+
+                    var message = el('p', '', 'jsq-muted');
+                    message.setAttribute('aria-live', 'polite');
+                    box.appendChild(message);
+                    var compare = el('div', null, 'jsq-compare');
+                    box.appendChild(compare);
+
+                    var buttons = el('div', null, 'jsq-row');
+                    function button(text, primary) {
+                        var btn = el('button', text, 'raised emby-button' + (primary ? ' button-submit' : ''));
+                        btn.type = 'button';
+                        buttons.appendChild(btn);
+                        return btn;
+                    }
+                    var cancel = button('Cancel');
+                    var tryIt = button('Try', true);
+                    var save = button('Save this version', true);
+                    box.appendChild(buttons);
+                    modal.appendChild(box);
+                    page.appendChild(modal);
+
+                    var approved = null; // the previewed request, with its stamp
+                    var version = 0;     // drops answers for values that have since changed
+                    function close() {
+                        version++;
+                        document.removeEventListener('keydown', onKey, true);
+                        page.removeEventListener('pagehide', close);
+                        modal.remove();
+                    }
+                    function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
+                    function showHeight() {
+                        var w = Math.min(intOrZero(width.input.value), current.Width);
+                        height.textContent = w > 0 ? '\u00d7 ' + Math.max(1, Math.round(current.Height * w / current.Width)) + ' px high' : '';
+                    }
+                    function changed() {
+                        version++;
+                        approved = null;
+                        save.hidden = true;
+                        tryIt.disabled = false;
+                        compare.innerHTML = '';
+                        message.textContent = '';
+                        showHeight();
+                    }
+                    function fail(error) {
+                        tryIt.disabled = false;
+                        save.disabled = false;
+                        reason(error).then(function (text) { message.textContent = text; message.className = 'jsq-warn'; });
+                    }
+
+                    tryIt.addEventListener('click', function () {
+                        var w = intOrZero(width.input.value);
+                        var q = intOrZero(quality.input.value);
+                        if (w < 1 || w > current.Width || q < 1 || q > 100) {
+                            message.textContent = 'Enter a width from 1 to ' + current.Width + ' and a quality from 1 to 100.';
+                            message.className = 'jsq-warn';
+                            return;
+                        }
+
+                        changed();
+                        var asked = version;
+                        var request = { Path: a.Path, Width: w, Quality: q };
+                        tryIt.disabled = true;
+                        message.className = 'jsq-muted';
+                        message.textContent = 'Trying\u2026';
+                        attentionPost('Preview', request).then(function (result) {
+                            if (asked !== version) { return; }
+                            tryIt.disabled = false;
+                            if (!result.Met) {
+                                message.textContent = kb(result.Bytes) + ' is still over ' + kb(result.TargetBytes) + '. Nothing was saved. Try a smaller width' + (current.HasQuality ? ' or a lower quality.' : '.');
+                                message.className = 'jsq-warn';
+                                return;
+                            }
+
+                            message.textContent = kb(result.Bytes) + ' is within the limit. Check it, then save. Saving replaces the file.';
+                            compare.appendChild(figure('Now', current.Picture, size(current.Width, current.Height, current.Bytes)));
+                            compare.appendChild(figure('New', result.Picture, size(result.Width, result.Height, result.Bytes) + ', ' + result.Format.toUpperCase()));
+                            request.Stamp = result.Stamp;
+                            approved = request;
+                            save.hidden = false;
+                        }, fail);
+                    });
+                    save.addEventListener('click', function () {
+                        if (!approved) { return; }
+                        save.disabled = true;
+                        attentionPost('Save', approved).then(function () { close(); refresh(); }, fail);
+                    });
+                    cancel.addEventListener('click', close);
+                    width.input.addEventListener('input', changed);
+                    quality.input.addEventListener('input', changed);
+                    document.addEventListener('keydown', onKey, true);
+                    page.addEventListener('pagehide', close);
+                    save.hidden = true;
+                    showHeight();
+                    width.input.focus();
+                }
+
                 // ---------- Overview ----------
                 function renderReport(data) {
                     var wasRunning = report && report.Running;
@@ -654,25 +866,26 @@
                     attention.innerHTML = '';
                     if (!data.NeedsAttention.length) { attention.appendChild(el('li', 'Nothing needs attention.', 'jsq-muted')); }
                     data.NeedsAttention.forEach(function (a) {
-                        var li = el('li');
-                        var name = el('span');
-                        var text = (a.ItemName || fileName(a.Path)) + ' \u00b7 ' + (labels[a.Kind] || a.Kind);
-                        if (a.ItemId && !/^0+$/.test(a.ItemId.replace(/-/g, ''))) {
-                            var link = el('a', text);
-                            link.href = '#/details?id=' + encodeURIComponent(a.ItemId.replace(/-/g, ''));
-                            link.className = 'button-link';
-                            name.appendChild(link);
-                        } else {
-                            name.textContent = text;
-                        }
-                        name.title = a.Path;
-                        li.appendChild(name);
+                        var li = attentionRow(a);
                         li.appendChild(el('span', a.Error ? 'Could not be read: ' + a.Error : 'Over ' + kb(a.TargetBytes) + ' at the smallest size', 'jsq-muted jsq-small'));
+                        var actions = el('span', null, 'jsq-row jsq-small');
+                        if (!a.Error) { actions.appendChild(linkButton('Recompress\u2026', function () { recompressDialog(a); })); }
+                        actions.appendChild(linkButton('Ignore', function () { attentionAction('Ignore', a); }));
+                        li.appendChild(actions);
                         attention.appendChild(li);
+                    });
+                    var ignored = $('#jsqIgnoredRows');
+                    ignored.innerHTML = '';
+                    $('#jsqIgnored').hidden = !data.Ignored.length;
+                    $('#jsqIgnoredCount').textContent = 'Ignored (' + data.Ignored.length + '). Left as they are until the picture changes.';
+                    data.Ignored.forEach(function (a) {
+                        var li = attentionRow(a);
+                        li.appendChild(linkButton('Stop ignoring', function () { attentionAction('Restore', a); }));
+                        ignored.appendChild(li);
                     });
 
                     // Recent activity
-                    var how = { Automatic: 'Automatic', OptimiseTask: 'Optimise', ScanTask: 'Scan', Redownload: 'Downloaded again' };
+                    var how = { Automatic: 'Automatic', OptimiseTask: 'Optimise', ScanTask: 'Scan', Redownload: 'Downloaded again', Manual: 'Recompressed by you' };
                     var recent = $('#jsqRecentRows');
                     recent.innerHTML = '';
                     if (!data.Recent.length) { recent.appendChild(el('li', 'Nothing yet.', 'jsq-muted')); }

@@ -91,6 +91,17 @@ Cancel button there. Nothing is listed under Scheduled tasks and nothing runs on
 
 Runs skip files that have not changed since they were last checked, so later runs are quick.
 
+**Needs attention** lists artwork that could not be read, or is still over its size limit at
+the smallest size allowed. For an oversized picture you can:
+
+- **Recompress:** choose a width and quality and try it. If the result is within the limit you
+  see it beside the current picture, and it is saved only when you approve it. It can't be
+  undone. The new copy is made from the file now in use.
+- **Ignore:** Jellysquash stops listing it and leaves it alone until the picture changes.
+  **Stop ignoring** brings it back.
+
+A picture you ignored or recompressed by hand is never downloaded again over your choice.
+
 ## Profile pictures
 
 **Overview** lists users whose profile picture is over 100 KB, or is not a JPEG, PNG or WebP.

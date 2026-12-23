@@ -21,6 +21,9 @@ public enum ProcessedBy
 
     /// <summary>"Download artwork again" after a move to larger limits.</summary>
     Redownload,
+
+    /// <summary>Recompressed by hand from Needs attention.</summary>
+    Manual,
 }
 
 /// <summary>One processed image in Recent activity.</summary>
@@ -183,6 +186,39 @@ public class ActivityStore
         lock (_lock)
         {
             _dirty |= Data.Savings.Remove(path);
+        }
+    }
+
+    /// <summary>Gets one image under Needs attention.</summary>
+    /// <param name="path">File path.</param>
+    /// <returns>The entry, or <c>null</c>.</returns>
+    public AttentionEntry? Attention(string path)
+    {
+        lock (_lock)
+        {
+            return Data.NeedsAttention.GetValueOrDefault(path);
+        }
+    }
+
+    /// <summary>Takes an image off Needs attention.</summary>
+    /// <param name="path">File path.</param>
+    public void Dismiss(string path)
+    {
+        lock (_lock)
+        {
+            _dirty |= Data.NeedsAttention.Remove(path);
+        }
+    }
+
+    /// <summary>Puts an image back under Needs attention.</summary>
+    /// <param name="entry">The entry.</param>
+    public void Restore(AttentionEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        lock (_lock)
+        {
+            Data.NeedsAttention[entry.Path] = entry;
+            _dirty = true;
         }
     }
 
