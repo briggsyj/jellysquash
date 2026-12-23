@@ -37,6 +37,7 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
     private readonly RedownloadScope _scope;
     private readonly Func<PluginConfiguration> _config;
     private readonly ILogger<RedownloadArtworkTask> _logger;
+    private readonly UserChoices? _choices;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RedownloadArtworkTask"/> class.
@@ -51,6 +52,7 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
     /// <param name="scope">Which images can be downloaded again.</param>
     /// <param name="config">Settings.</param>
     /// <param name="logger">Logger.</param>
+    /// <param name="choices">Pictures the administrator decided about.</param>
     public RedownloadArtworkTask(
         ILibraryManager libraryManager,
         IImageRefresher refresher,
@@ -61,8 +63,10 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
         RedownloadReportStore store,
         RedownloadScope scope,
         Func<PluginConfiguration> config,
-        ILogger<RedownloadArtworkTask> logger)
+        ILogger<RedownloadArtworkTask> logger,
+        UserChoices? choices = null)
     {
+        _choices = choices;
         _libraryManager = libraryManager;
         _refresher = refresher;
         _optimiser = optimiser;
@@ -120,11 +124,12 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
     /// <param name="scope">Which images can be downloaded again.</param>
     /// <param name="config">Current settings.</param>
     /// <returns>The candidates.</returns>
-    public static List<RedownloadCandidate> Candidates(ShrunkFiles shrunk, RedownloadScope scope, PluginConfiguration config)
+    /// <param name="choices">Pictures ignored or recompressed by hand, which are left as they are.</param>
+    public static List<RedownloadCandidate> Candidates(ShrunkFiles shrunk, RedownloadScope scope, PluginConfiguration config, UserChoices? choices = null)
     {
         ArgumentNullException.ThrowIfNull(shrunk);
         ArgumentNullException.ThrowIfNull(scope);
-        return shrunk.Candidates(config).Where(c => ImageTypeOf(c.Entry.Kind) is not null && scope.Covers(c.Path)).ToList();
+        return shrunk.Candidates(config).Where(c => ImageTypeOf(c.Entry.Kind) is not null && scope.Covers(c.Path) && choices?.IsDecided(c.Path) != true).ToList();
     }
 
     /// <inheritdoc />
@@ -132,7 +137,7 @@ public class RedownloadArtworkTask : IScheduledTask, IConfigurableScheduledTask
     {
         ArgumentNullException.ThrowIfNull(progress);
         var config = _config();
-        var candidates = Candidates(_shrunk, _scope, config);
+        var candidates = Candidates(_shrunk, _scope, config, _choices);
         var items = candidates.GroupBy(c => c.Entry.ItemId).ToList();
         int replaced = 0, kept = 0, failed = 0, exact = 0, done = 0;
         var cancelled = false;
